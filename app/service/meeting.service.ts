@@ -90,3 +90,20 @@ export const getMeetingGuests = (id: string) => {
     method: "GET",
   });
 };
+
+export const getTopicHistory = (params?: Record<string, unknown>) => {
+  return client({
+    url: "/meeting/meeting-topics/history",
+    method: "GET",
+    params: {
+      ...params,
+    },
+  });
+};
+
+export const getTopicHistoryDetail = (id: string, changeLogId: string) => {
+  return client({
+    url: `/meeting/meeting-topics/${encodeURIComponent(id)}/history/${encodeURIComponent(changeLogId)}`,
+    method: "GET",
+  });
+};

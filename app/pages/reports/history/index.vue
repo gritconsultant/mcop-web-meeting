@@ -14,13 +14,14 @@
           :items="committeeItems"
           :loading="loadingCommittees"
           placeholder="เลือกคณะ"
+          clearable
         />
       </UCFormField>
       <UCButton type="search" label="ค้นหา" button-type="submit" />
     </UCForm>
 
     <UCDataTable
-      :items="rows"
+      :items="items"
       :loading="loading"
       :pagination="pagination"
       show-pagination
@@ -44,19 +45,34 @@
       <template #body="{ items }">
         <tr v-for="(item, i) in items" :key="item.id">
           <td>{{ seqNum(pagination, i) }}</td>
-          <td>{{ formatDate(item.edited_at) }}</td>
-          <td>{{ item.meeting_no }}</td>
-          <td class="is-left">{{ item.committee_name }}</td>
-          <td class="is-left">{{ item.agenda }}</td>
-          <td class="is-left">{{ item.resolution }}</td>
-          <td class="is-left">{{ item.editor_name }}</td>
-          <td class="is-left">{{ item.note }}</td>
+          <td>{{ formatDate(item.created_at) }}</td>
+          <td>
+            {{ item.topic?.meeting?.meeting_no }}/{{
+              item.topic?.meeting?.meeting_set?.year
+            }}
+          </td>
+          <td class="is-left">
+            {{ item.topic?.meeting?.meeting_committee?.name }}
+          </td>
+          <td class="is-left">
+            ระเบียบวาระที่ {{ item.topic?.agenda?.agenda_no }}
+            {{ item.topic?.agenda?.agenda_type_name }}
+          </td>
+          <td class="is-left">
+            เรื่องที่ {{ item.topic?.topic_no }} {{ item.topic?.title }}
+          </td>
+          <td class="is-left">{{ item.user_full_name }}</td>
+          <td class="is-left">{{ item.remark }}</td>
           <td>
             <UCActionGroup>
               <UCActionButton
                 action="next"
                 filled
-                @click="navigateTo(`/reports/history/${item.id}`)"
+                @click="
+                  navigateTo(
+                    `/reports/history/${item.topic?.id ?? item.auditable_id}?log=${item.id}`,
+                  )
+                "
               />
             </UCActionGroup>
           </td>
@@ -67,56 +83,53 @@
 </template>
 
 <script setup lang="ts">
-import type { Query } from "#shared/types/query";
+import type {
+  QueryTopicHistory,
+  TopicHistoryItem,
+  TopicHistoryResponse,
+} from "#shared/types/meeting";
 import type { UCSelectItem } from "#shared/types/select";
 import service from "~/service";
 import { formatDate } from "~/utils/format/date";
 import { seqNum } from "~/utils/table/seqNum";
-
-interface HistoryRow {
-  id: string;
-  edited_at: string;
-  meeting_no: string;
-  committee_name: string;
-  agenda: string;
-  resolution: string;
-  editor_name: string;
-  note: string;
-}
 
 const form = reactive({
   meetingNo: "",
   committee: undefined as string | undefined,
 });
 
-const query = reactive<Query>({ from: 0, size: 5, sort_by: "", order_by: "" });
+const query = reactive<QueryTopicHistory>({
+  from: 0,
+  size: 10,
+  search: undefined,
+  meeting_no: undefined,
+  meeting_committee_id: undefined,
+  sort_by: "created_at",
+  order_by: "desc",
+});
 const { pagination, setPagination, applyPage, applyPageSize } =
-  usePagination(5);
+  usePagination(10);
 
-const MOCK_ROWS: HistoryRow[] = Array.from({ length: 12 }, (_, i) => ({
-  id: String(i + 1),
-  edited_at: "2025-09-20",
-  meeting_no: `${i + 1}/2568`,
-  committee_name: "คณะกรรมการดำเนินการ",
-  agenda: "ระเบียบวาระที่ 1 เรื่องเสนอที่ประชุมทราบ",
-  resolution: "เรื่องที่ 1 เรื่องที่ประธานแจ้งให้ทราบ",
-  editor_name: "อัมพร เรืองสมัย",
-  note: "ปรับตัวเลขวงเงินในข้อ 2 และต้องการเอกสารเพิ่มเติม",
-}));
-
-const rows = ref<HistoryRow[]>([]);
+const items = ref<TopicHistoryItem[]>([]);
 const loading = ref(false);
 const getList = async () => {
-  const filtered = MOCK_ROWS.filter((r) =>
-    r.meeting_no.includes(form.meetingNo.trim()),
-  );
-  const from = query.from ?? 0;
-  const size = query.size ?? 5;
-  rows.value = filtered.slice(from, from + size);
-  setPagination({ from, size, total: filtered.length });
+  loading.value = true;
+  try {
+    const resp = (await service.meeting.getTopicHistory({
+      ...query,
+    })) as TopicHistoryResponse;
+    items.value = resp.data ?? [];
+    if (resp.paginate) setPagination(resp.paginate);
+  } catch (err) {
+    showFetchError(err);
+  } finally {
+    loading.value = false;
+  }
 };
 
 const onSearch = () => {
+  query.meeting_no = form.meetingNo.trim() || undefined;
+  query.meeting_committee_id = form.committee || undefined;
   applyPage(query, 0);
   getList();
 };
