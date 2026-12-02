@@ -2,7 +2,9 @@
   <div class="hrm-data-table">
     <div
       class="hrm-data-table__scroll"
-      :class="!showPagination ? 'border-b border-[#E4E7ED]' : ''"
+      :class="
+        !showPagination && items.length ? 'border-b border-[#E4E7ED]' : ''
+      "
     >
       <div class="relative">
         <UCSkeletonOverlay v-if="loading && items.length" />

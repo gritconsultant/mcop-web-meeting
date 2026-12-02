@@ -344,10 +344,10 @@
   min-height: 40px;
   padding: 4px 0 4px 16px;
   border-left: 4px solid #0066da;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.2;
-  color: #1A1E24;
+  color: #171717;
 }
 
 .meeting-control-set {
@@ -434,21 +434,22 @@
 }
 
 .meeting-list-table .hrm-table thead th {
-  height: 50px;
-  padding: 5px 8px;
+  height: 44px;
+  padding: 10px 12px;
   font-size: 14px;
   font-weight: 700;
-  color: #4c4c4c;
-  background: #fafafa;
+  color: #222;
+  background: #f5f5f5;
   border: none;
 }
 
 .meeting-list-table .hrm-table tbody td {
-  padding: 5px 8px;
+  height: 48px;
+  padding: 8px 12px;
   font-size: 14px;
-  font-weight: 400;
-  color: #4c4c4c;
-  border: 0.7px solid #e5e5e5;
+  font-weight: 500;
+  color: #1a1e24;
+  border: 1px solid #d9d9d9;
   background: #fff;
 }
 
@@ -466,48 +467,49 @@
 }
 
 .meeting-list-table .hrm-pagination__text {
-  font-size: 14px;
-  color: #1A1E24;
+  font-size: 12px;
+  color: #4b5563;
 }
 
 .meeting-list-table .hrm-pagination__select {
-  min-width: 56px;
-  height: 28px;
-  padding: 0 28px 0 10px;
-  font-size: 12px;
-  color: #7c7c7c;
-  border: 1px solid #afafaf;
+  min-width: 72px;
+  height: 34px;
+  padding: 0 28px 0 12px;
+  font-size: 14px;
+  color: #222;
+  border: 1px solid #d9d9d9;
   border-radius: 6px;
 }
 
 .meeting-list-table .hrm-pagination__nav,
 .meeting-list-table .hrm-pagination__page {
-  min-width: 28px;
-  height: 28px;
+  min-width: 32px;
+  height: 32px;
   border-radius: 6px;
-  color: #4c4c4c;
+  color: #333;
 }
 
 .meeting-list-table .hrm-pagination__page.is-active {
   color: #fff;
-  background: #333;
+  background: #2f2f2f;
 }
 
 .meeting-list-table__view {
   display: inline-flex;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: 0;
   background: transparent;
+  vertical-align: middle;
 }
 
 .meeting-list-table__view img {
   display: block;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
 }
 
 /* ─── Meeting status badge ────────────────────────────── */
@@ -536,9 +538,14 @@
 }
 
 .meeting-status--waiting,
-.meeting-status--ended {
+.meeting-status--in_progress {
   color: #ff6e00;
   background-color: #fff4df;
+}
+
+.meeting-status--ended {
+  color: #338bef;
+  background-color: #d9efff;
 }
 
 .meeting-status--draft {
@@ -660,10 +667,10 @@
   margin: 0;
   flex: 1;
   min-width: 0;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.2;
-  color: #1A1E24;
+  color: #171717;
 }
 
 .meeting-form-page__body {
@@ -801,10 +808,10 @@
 /* Shared title used by agenda/review steps */
 .meeting-form-panel__title {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.2;
-  color: #1A1E24;
+  color: #171717;
 }
 
 /* Deep overrides for UCDataTable internals (cannot express via Tailwind on parent) */
@@ -833,25 +840,25 @@
 }
 
 .meeting-form-table .hrm-table thead th {
-  height: 50px;
-  min-height: 50px;
-  padding: 5px 8px;
+  height: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
   font-size: 14px;
   font-weight: 700;
   line-height: 1.4;
-  color: #1A1E24;
-  background: #f6f6f6;
+  color: #222;
+  background: #f5f5f5;
   border: none;
 }
 
 .meeting-form-table .hrm-table tbody td {
-  height: 50px;
-  min-height: 50px;
-  padding: 5px 8px;
+  height: 48px;
+  min-height: 48px;
+  padding: 8px 12px;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.4;
-  color: #1A1E24;
+  color: #1a1e24;
   border: 0.7px solid #afafaf;
   background: #fff;
 }
@@ -861,6 +868,32 @@
   min-width: 80px;
   max-width: 80px;
   white-space: nowrap !important;
+  text-align: center;
+}
+
+/* Figma: ผู้เข้าร่วมประชุม — ลำดับ 50 / ชื่อ ยืดหยุ่น / รายละเอียด 250 / ลบ 60 */
+.meeting-form-table--guests .hrm-table thead th:nth-child(1),
+.meeting-form-table--guests .hrm-table tbody td:nth-child(1) {
+  width: 50px;
+  min-width: 50px;
+  max-width: 50px;
+}
+
+.meeting-form-table--guests .hrm-table thead th:nth-child(3),
+.meeting-form-table--guests .hrm-table tbody td:nth-child(3) {
+  width: 250px;
+}
+
+.meeting-form-table--guests .meeting-form-table__col-action {
+  width: 60px;
+  min-width: 60px;
+  max-width: 60px;
+}
+
+.meeting-form-table__col-action {
+  width: 64px;
+  min-width: 64px;
+  max-width: 64px;
   text-align: center;
 }
 

@@ -196,6 +196,7 @@ const STATUSES = new Set<MeetingStatus>([
   "draft",
   "waiting",
   "meeting",
+  "in_progress",
   "ended",
   "completed",
 ]);
@@ -232,7 +233,7 @@ const parseMeetingNo = (raw: string): number | undefined => {
 
 const query = reactive<MeetingListQuery>({
   from: 0,
-  size: 5,
+  size: 10,
   sort_by: "start_at",
   order_by: "desc",
   meeting_no: undefined,

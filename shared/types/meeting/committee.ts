@@ -1,9 +1,10 @@
 export interface Committee {
   id: string;
   name: string;
+  name_abb?: string | null;
   description: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface CommitteeSet {

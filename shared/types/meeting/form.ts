@@ -52,11 +52,24 @@ export interface MeetingAgendaTopicDraft {
   files: CurrentlyFile[];
 }
 
+/** ประเภทระเบียบวาระ (meeting_agenda_type) ตาม API */
+export const MEETING_AGENDA_TYPES = [
+  { value: "minutes_approval", label: "รับรองรายงานการประชุม" },
+  { value: "chairman_announcement", label: "เรื่องที่ประธานแจ้งให้ที่ประชุมทราบ" },
+  { value: "resolution_approval", label: "เรื่องรับรองมติ" },
+  { value: "continued", label: "เรื่องสืบเนื่อง" },
+  { value: "informed", label: "เรื่องเสนอที่ประชุมทราบ" },
+  { value: "considered", label: "เรื่องเสนอที่ประชุมพิจารณา" },
+  { value: "other", label: "เรื่องอื่น ๆ" },
+] as const;
+
 export interface MeetingAgendaDraft {
   key: string;
   id?: string;
   label: string;
   agendaType: string;
+  /** ชื่อระเบียบวาระ เมื่อ agendaType = other */
+  agendaTitle?: string;
   topics: MeetingAgendaTopicDraft[];
 }
 

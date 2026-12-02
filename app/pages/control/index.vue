@@ -85,11 +85,13 @@ import type {
 import { MEETING_STATUS_LABEL } from "#shared/types/meeting";
 import { usePagination } from "~/composables/usePagination";
 import service from "~/service";
+import { formatDate } from "~/utils/format/date";
 
 const STATUSES = new Set<MeetingStatus>([
   "draft",
   "waiting",
   "meeting",
+  "in_progress",
   "ended",
   "completed",
 ]);
@@ -106,7 +108,7 @@ const filters = ref<MeetingListFilters>({
 
 const query = reactive<MeetingListQuery>({
   from: 0,
-  size: 5,
+  size: 10,
   sort_by: "start_at",
   order_by: "desc",
   statuses: "waiting,meeting",
@@ -232,18 +234,38 @@ const onPageSizeChange = (size: number) => {
 const onControl = async (item: MeetingListItem) => {
   if (actingId.value) return;
   const ending = item.status === "meeting";
-  const ok = await showAlertConfirm({
-    type: "warning",
-    title: ending ? "จบการประชุม" : "เริ่มการประชุม",
-    text: ending
-      ? "ยืนยันการจบการประชุมนี้หรือไม่"
-      : "ยืนยันการเริ่มการประชุมนี้หรือไม่",
-    confirmButtonText: "ยืนยัน",
-    cancelButtonText: "ยกเลิก",
-  });
-  if (!ok) return;
 
   actingId.value = item.id;
+  let agendaCount = "-";
+  try {
+    const info = (await service.meeting.getMeeting(item.id)) as any;
+    const agendas = info?.data?.agendas;
+    if (Array.isArray(agendas)) agendaCount = `${agendas.length} เรื่อง`;
+  } catch {
+    // ใช้ "-" เมื่อดึงรายละเอียดวาระไม่ได้
+  }
+
+  const ok = await showAlertConfirmWithDetails({
+    title: ending ? "จบการประชุม" : "เริ่มการประชุม",
+    details: [
+      { label: "ครั้งที่ :", value: item.meetingNo },
+      {
+        label: "วันที่ประชุม :",
+        value: `${formatDate(item.meetingDate, "Asia/Bangkok", "time")} น.`,
+      },
+      { label: "สถานที่ :", value: item.location },
+      { label: "คณะ :", value: item.committee },
+      { label: "ผู้เข้าร่วม :", value: `${item.attendees} ท่าน` },
+      { label: "ระเบียบวาระ :", value: agendaCount },
+    ],
+    confirmButtonText: ending ? "ยืนยันจบการประชุม" : "ยืนยันเริ่มการประชุม",
+    cancelButtonText: "ยกเลิก",
+  });
+  if (!ok) {
+    actingId.value = "";
+    return;
+  }
+
   try {
     const resp = ending
       ? await service.meeting.endMeeting(item.id)

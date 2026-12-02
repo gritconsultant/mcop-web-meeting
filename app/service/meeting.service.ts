@@ -56,7 +56,7 @@ export const getMeetingMembers = (id: string) => {
 
 export const getCommittees = (params?: Record<string, unknown>) => {
   return client({
-    url: "/meeting/meeting-committees",
+    url: "/hrm/meeting-committees",
     method: "GET",
     params: {
       ...params,
@@ -76,7 +76,7 @@ export const getCommitteeMembers = (params?: Record<string, unknown>) => {
 
 export const getCommitteeSets = (params?: Record<string, unknown>) => {
   return client({
-    url: "/meeting/meeting-committee-sets",
+    url: "/hrm/meeting-sets",
     method: "GET",
     params: {
       ...params,

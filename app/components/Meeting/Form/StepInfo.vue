@@ -14,6 +14,7 @@
           <UCFormField
             label="ชุด"
             name="meeting_set_id"
+            data-field="meeting_set_id"
             required
             :error="errors.meeting_set_id"
           >
@@ -31,6 +32,7 @@
           <UCFormField
             label="คณะ"
             name="meeting_committee_id"
+            data-field="meeting_committee_id"
             required
             :error="errors.meeting_committee_id"
           >
@@ -55,6 +57,7 @@
           <UCFormField
             label="วันที่ประชุม"
             name="meeting_date"
+            data-field="meeting_date"
             required
             :error="errors.meeting_date"
           >
@@ -72,6 +75,7 @@
           <UCFormField
             label="เวลาเริ่มต้น"
             name="start_time"
+            data-field="start_time"
             required
             :error="errors.start_time"
           >
@@ -87,6 +91,7 @@
         <UCFormField
           label="สถานที่"
           name="location"
+          data-field="location"
           required
           :error="errors.location"
         >
@@ -106,6 +111,14 @@
         ผู้เข้าประชุมตั้งต้น
       </h2>
 
+      <div
+        v-if="!form.meetingCommitteeId"
+        class="flex min-h-[320px] w-full items-center justify-center text-sm text-[#1A1E24]"
+      >
+        กรุณาเลือกคณะ
+      </div>
+
+      <template v-else>
       <div class="flex w-full flex-wrap items-end gap-4">
         <div class="grid w-full max-w-[70%] min-w-[280px] grid-cols-2 gap-4">
           <div
@@ -153,7 +166,7 @@
                 ผู้เข้าร่วมประชุม (ท่าน)
               </div>
               <div class="w-full text-right text-xl font-bold text-[#1A1E24]">
-                {{ guests.length }}
+                {{ guestCount }}
               </div>
             </div>
           </div>
@@ -198,28 +211,12 @@
         </div>
 
         <div
-          v-if="attendeeTab === 'guests' && editable"
-          class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-        >
-          <UCFormField label="ชื่อ - นามสกุล" name="guest_name">
-            <UCInput
-              v-model="guestName"
-              placeholder="กรอกชื่อผู้เข้าร่วมประชุม"
-              @keyup.enter="addGuest"
-            />
-          </UCFormField>
-          <UCFormField label="รายละเอียด" name="guest_detail">
-            <UCInput
-              v-model="guestDetail"
-              placeholder="กรอกรายละเอียด"
-              @keyup.enter="addGuest"
-            />
-          </UCFormField>
-          <UCButton type="add" label="เพิ่ม" @click="addGuest" />
-        </div>
-
-        <div
-          class="meeting-form-table max-h-[420px] min-w-0 w-full overflow-auto"
+          class="meeting-form-table min-w-0 w-full overflow-auto"
+          :class="
+            attendeeTab === 'guests'
+              ? 'meeting-form-table--guests max-h-[450px]'
+              : 'max-h-[400px]'
+          "
         >
           <UCDataTable
             :items="activeRows"
@@ -232,11 +229,20 @@
             <template #header>
               <tr>
                 <th class="meeting-form-table__col-index">ลำดับ</th>
-                <th class="is-left">ชื่อ - นามสกุล</th>
+                <th class="is-left">
+                  ชื่อ - นามสกุล
+                  <span
+                    v-if="attendeeTab === 'guests' && editable"
+                    class="text-[#e53935]"
+                  >*</span>
+                </th>
                 <th class="is-left">
                   {{ attendeeTab === "members" ? "ตำแหน่ง" : "รายละเอียด" }}
                 </th>
-                <th v-if="attendeeTab === 'guests' && editable" class="w-16" />
+                <th
+                  v-if="attendeeTab === 'guests' && editable"
+                  class="meeting-form-table__col-action"
+                />
               </tr>
             </template>
 
@@ -260,13 +266,14 @@
                       "
                     />
                   </td>
-                  <td>
+                  <td class="meeting-form-table__col-action">
                     <button
                       type="button"
-                      class="cursor-pointer border-0 bg-transparent text-sm font-bold text-[#b42318]"
+                      class="inline-flex cursor-pointer items-center justify-center border-0 bg-transparent p-0"
+                      aria-label="ลบผู้เข้าร่วมประชุม"
                       @click="removeGuest(row.key)"
                     >
-                      ลบ
+                      <img :src="trashRedIcon" alt="" class="size-[30px]" />
                     </button>
                   </td>
                 </template>
@@ -278,7 +285,20 @@
             </template>
           </UCDataTable>
         </div>
+
+        <div
+          v-if="attendeeTab === 'guests' && editable"
+          class="flex w-full justify-end"
+        >
+          <UCButton
+            type="add"
+            label="เพิ่มผู้เข้าร่วมประชุม"
+            icon="i-lucide-plus"
+            @click="addGuest"
+          />
+        </div>
       </div>
+      </template>
     </section>
   </div>
 </template>
@@ -290,6 +310,7 @@ import type { UCSelectItem } from "#shared/types/select";
 import { createDraftKey } from "~/utils/ui/generate";
 import attendeeStarIcon from "~/assets/icon/meeting/attendee-star.svg";
 import guestUsersIcon from "~/assets/icon/meeting/guest-users.svg";
+import trashRedIcon from "~/assets/icon/meeting/trash-red.svg";
 
 const form = defineModel<MeetingInfoForm>("form", { required: true });
 const guests = defineModel<MeetingPerson[]>("guests", { required: true });
@@ -326,34 +347,20 @@ const props = withDefaults(
 const errors = computed(() => props.errors);
 
 const attendeeTab = ref<"members" | "guests">("members");
-const guestName = ref("");
-const guestDetail = ref("");
+
+const guestCount = computed(
+  () => guests.value.filter((guest) => guest.name?.trim()).length,
+);
 
 const activeRows = computed(() =>
   attendeeTab.value === "members" ? props.members : guests.value,
 );
 
 const addGuest = () => {
-  const name = guestName.value.trim();
-  if (!name) {
-    showAlert({
-      type: "warning",
-      title: "กรุณากรอกชื่อผู้เข้าร่วมประชุม",
-      isToast: true,
-    });
-    return;
-  }
-
   guests.value = [
     ...guests.value,
-    {
-      key: createDraftKey(),
-      name,
-      detail: guestDetail.value.trim() || "-",
-    },
+    { key: createDraftKey(), name: "", detail: "" },
   ];
-  guestName.value = "";
-  guestDetail.value = "";
 };
 
 const updateGuest = (
