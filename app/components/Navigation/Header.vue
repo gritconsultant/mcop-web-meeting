@@ -9,7 +9,7 @@
       />
 
       <div class="app-header__title">
-        <span>ระบบสหกรณ์ออมทรัพย์</span>
+        <span>ระบบมติประชุม</span>
         <span class="app-header__title-sep">|</span>
         <span>{{ orgName }}</span>
       </div>
