@@ -16,7 +16,7 @@
     />
     <div class="relative min-w-0 flex-1">
       <div class="truncate text-xl font-bold leading-normal">{{ title }}</div>
-      <div class="text-sm font-normal leading-normal">{{ subtitle }}</div>
+      <div class="text-sm font-normal leading-normal">{{ subtitle || orgNameShort }}</div>
     </div>
   </NuxtLink>
 </template>
@@ -25,6 +25,8 @@
 import logoUrl from "~/assets/images/logo.png";
 import backgroundUrl from "~/assets/images/sidebar-brand-background.png";
 import { DEFAULT_ROUTE } from "~/composables/useNavigation";
+
+const { orgNameShort } = useSystemConfig();
 
 withDefaults(
   defineProps<{
@@ -35,7 +37,7 @@ withDefaults(
   {
     to: DEFAULT_ROUTE,
     title: "ระเบียบวาระที่ประชุม",
-    subtitle: "สหกรณ์ออมทรัพย์ตำรวจแห่งชาติ",
+    subtitle: "",
   },
 );
 </script>

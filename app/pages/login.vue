@@ -27,13 +27,12 @@
           <h1
             class="font-noto-sans-thai text-base font-bold leading-snug tracking-tight text-white sm:text-xl md:text-[30px]"
           >
-            สหกรณ์ออมทรัพย์ตำรวจแห่งชาติ จำกัด
+            {{ orgName }}
           </h1>
           <p
             class="font-noto-sans-thai mt-1 text-[9px] font-medium leading-relaxed tracking-wide text-white sm:text-[10px] md:text-xs"
           >
-            The Savings and Credit Cooperative of Royal Thai Police Headquarters
-            Limited
+            {{ orgNameEn }}
           </p>
         </div>
       </header>
@@ -101,7 +100,7 @@
           class="animate-fade-up mt-4 text-center text-[10px] text-[#7C7C7C]"
           style="animation-delay: 0.6s"
         >
-          © {{ new Date().getFullYear() }} สหกรณ์ออมทรัพย์ตำรวจแห่งชาติ จำกัด
+          © {{ new Date().getFullYear() }} {{ orgName }}
         </p>
       </div>
     </div>
@@ -123,6 +122,7 @@ definePageMeta({ layout: "login", public: true });
 useHead({ title: "เข้าสู่ระบบ — ระบบประชุม" });
 
 const route = useRoute();
+const { orgName, orgNameEn } = useSystemConfig();
 const isNoAccess = computed(() => route.query.error === MEETING_NO_ACCESS_ERROR);
 const { isEnabled: ssoEnabled, startLogin } = useKeycloakSso();
 const ssoLoading = ref(false);

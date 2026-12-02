@@ -11,7 +11,7 @@
       <div class="app-header__title">
         <span>ระบบสหกรณ์ออมทรัพย์</span>
         <span class="app-header__title-sep">|</span>
-        <span>ชื่อสหกรณ์</span>
+        <span>{{ orgName }}</span>
       </div>
 
       <div class="app-header__actions">
@@ -32,8 +32,7 @@
 
     <div class="app-header__meta">
       <div class="app-header__meta-en">
-        The Savings and Credit Cooperative of Royal Thai Police Headquarters
-        Limited
+        {{ orgNameEn }}
       </div>
       <div class="app-header__meta-app">
         APP : Meeting
@@ -51,6 +50,7 @@ import type { DropdownMenuItem } from "@nuxt/ui";
 const layout = useLayoutStore();
 const auth = useAuthStore();
 const { logout } = useAuth();
+const { orgName, orgNameEn } = useSystemConfig();
 
 const userMenu = computed<DropdownMenuItem[][]>(() => [
   [
