@@ -10,6 +10,11 @@
 import logoUrl from "~/assets/images/logo.svg";
 
 const route = useRoute();
+const { fetchConfig } = useSystemConfig();
+
+onMounted(() => {
+  fetchConfig();
+});
 
 useHead({
   title: computed(() => {
