@@ -64,8 +64,6 @@
 
           <MeetingFormStepReview
             v-else
-            :info="reviewInfo"
-            :invite="reviewInvite"
             :agendas="agendas"
           />
         </fieldset>
@@ -100,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import type {
   Committee,
   CommitteeSet,
@@ -287,31 +285,6 @@ const onBeforeUnload = (event: BeforeUnloadEvent) => {
   event.returnValue = "";
 };
 
-const reviewInfo = computed(() => ({
-  setLabel:
-    setItems.value.find((i) => i.value === infoForm.value.meetingSetId)
-      ?.label ?? "",
-  committeeLabel:
-    committeeItems.value.find(
-      (i) => i.value === infoForm.value.meetingCommitteeId,
-    )?.label ?? "",
-  meetingNoLabel: meetingNoLabel.value,
-  meetingDate: infoForm.value.meetingDate ?? "",
-  startTime: infoForm.value.startTime ?? "",
-  location: infoForm.value.location,
-}));
-
-const reviewInvite = computed(() => ({
-  remind7Days: inviteForm.value.remind7Days,
-  remind2Days: inviteForm.value.remind2Days,
-  isEmail: inviteForm.value.isEmail,
-  isSms: inviteForm.value.isSms,
-  isLine: inviteForm.value.isLine,
-  meetingUrl: inviteForm.value.meetingUrl,
-  selectedCount: recipients.value.filter((r) => r.selected).length,
-  totalCount: recipients.value.length,
-}));
-
 const toSetItems = (rows: CommitteeSet[]): UCSelectItem[] =>
   (Array.isArray(rows) ? rows : []).flatMap((e: any) => {
     const value = String(e?.id ?? "").trim();
@@ -400,6 +373,8 @@ const fetchCommittees = async () => {
     const resp = await service.meeting.getCommittees({
       from: queryMaster.from,
       size: queryMaster.size,
+      sort_by: "created_at",
+      order_by: "asc",
     });
     const { data, code } = resp as any;
     if (code == "200") {
@@ -615,6 +590,7 @@ const applyMeetingData = (data: any) => {
     id: a?.id || undefined,
     label: agendaLabel(a),
     agendaType: a?.agenda_type ?? "",
+    agendaTitle: a?.agenda_title ?? "",
     topics: (Array.isArray(a?.topics) ? a.topics : []).map((t: any) => ({
       key: t?.id || createDraftKey(),
       id: t?.id || undefined,
@@ -719,7 +695,8 @@ const buildPayload = (isDraft: boolean) => {
       agenda_type: a.agendaType || "other",
       agenda_title:
         a.agendaType === "other"
-          ? a.label?.replace(/^ระเบียบวาระที่\s*\d+\s*/, "").trim() ||
+          ? a.agendaTitle?.trim() ||
+            a.label?.replace(/^ระเบียบวาระที่\s*\d+\s*/, "").trim() ||
             "เรื่องอื่น ๆ"
           : null,
       topics: a.topics.map((t, topicIndex) => {
@@ -762,6 +739,39 @@ const meetingUrlForPayload = (value: string) => {
   const url = value.trim();
   if (!url) return null;
   return url.includes("://") ? url : `https://${url}`;
+};
+
+const INFO_FIELDS = [
+  "meeting_set_id",
+  "meeting_committee_id",
+  "meeting_date",
+  "start_time",
+  "location",
+];
+
+const INVITE_FIELDS = [
+  "remind",
+  "channels",
+  "meeting_url",
+  "email_subject",
+  "email_body",
+  "sms_message",
+  "line_message",
+  "recipients",
+];
+
+const focusFirstError = async (
+  fields: string[],
+  errors: Record<string, string>,
+) => {
+  const name = fields.find((field) => errors[field]);
+  if (!name) return;
+  await nextTick();
+  const root = document.querySelector(`[data-field="${name}"]`);
+  if (!(root instanceof HTMLElement)) return;
+  root.scrollIntoView({ block: "center", behavior: "smooth" });
+  const target = root.querySelector("input, textarea, select, button");
+  if (target instanceof HTMLElement) target.focus();
 };
 
 const collectInfoErrors = () => {
@@ -852,9 +862,13 @@ const validateBeforeSave = (isDraft: boolean) => {
 const persistMeeting = async (isDraft: boolean) => {
   const error = validateBeforeSave(isDraft);
   if (error) {
-    if (Object.keys(collectInfoErrors()).length) step.value = 0;
-    else if (!isDraft && Object.keys(collectInviteErrors()).length) step.value = 1;
+    const infoErrorsNow = collectInfoErrors();
+    const inviteErrorsNow = isDraft ? {} : collectInviteErrors();
+    if (Object.keys(infoErrorsNow).length) step.value = 0;
+    else if (Object.keys(inviteErrorsNow).length) step.value = 1;
     else if (!isDraft && agendaError()) step.value = 2;
+    if (step.value === 0) await focusFirstError(INFO_FIELDS, infoErrorsNow);
+    else if (step.value === 1) await focusFirstError(INVITE_FIELDS, inviteErrorsNow);
     await showAlert({ type: "warning", title: error, isToast: true });
     return false;
   }
@@ -941,12 +955,20 @@ const onNext = async () => {
 
   if (step.value === 0) {
     markStepTried(0);
-    if (Object.keys(collectInfoErrors()).length) return;
+    const errors = collectInfoErrors();
+    if (Object.keys(errors).length) {
+      await focusFirstError(INFO_FIELDS, errors);
+      return;
+    }
   }
 
   if (step.value === 1) {
     markStepTried(1);
-    if (Object.keys(collectInviteErrors()).length) return;
+    const errors = collectInviteErrors();
+    if (Object.keys(errors).length) {
+      await focusFirstError(INVITE_FIELDS, errors);
+      return;
+    }
   }
 
   if (step.value === 2) {
@@ -969,6 +991,14 @@ const onSaveDraft = async () => {
   await showSaveSuccess();
   navigateTo("/meetings");
 };
+
+watch(
+  () => infoForm.value.meetingCommitteeId,
+  (committeeId, previousId) => {
+    if (loading.value || committeeId || !previousId) return;
+    guests.value = [];
+  },
+);
 
 watch(
   () =>

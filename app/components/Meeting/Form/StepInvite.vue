@@ -1,6 +1,6 @@
 <template>
   <div class="flex max-w-[1100px] flex-col gap-5">
-    <section class="flex flex-col gap-1.5">
+    <section class="flex flex-col gap-1.5" data-field="remind">
       <p class="m-0 py-1 text-sm text-[#1A1E24]">
         กำหนดส่งอัตโนมัติ <span class="text-[#fe3636]">*</span>
       </p>
@@ -19,7 +19,7 @@
       </p>
     </section>
 
-    <section class="flex flex-col gap-1.5">
+    <section class="flex flex-col gap-1.5" data-field="channels">
       <p class="m-0 py-1 text-sm text-[#1A1E24]">
         ช่องทางการส่ง <span class="text-[#fe3636]">*</span>
       </p>
@@ -44,6 +44,7 @@
       <UCFormField
         label="URL สำหรับการประชุม"
         name="meeting_url"
+        data-field="meeting_url"
         class="mt-4"
         :error="errors.meeting_url"
       >
@@ -97,6 +98,7 @@
         <UCFormField
           label="หัวข้อ"
           name="email_subject"
+          data-field="email_subject"
           required
           :error="errors.email_subject"
         >
@@ -105,6 +107,7 @@
         <UCFormField
           label="เนื้อหา"
           name="email_body"
+          data-field="email_body"
           class="mt-3"
           required
           :error="errors.email_body"
@@ -150,6 +153,7 @@
         <UCFormField
           label="ข้อความ"
           name="sms_message"
+          data-field="sms_message"
           required
           :error="errors.sms_message"
         >
@@ -194,6 +198,7 @@
         <UCFormField
           label="ข้อความ"
           name="line_message"
+          data-field="line_message"
           required
           :error="errors.line_message"
         >
@@ -207,7 +212,7 @@
       </div>
     </section>
 
-    <section class="flex w-full flex-col">
+    <section class="flex w-full flex-col" data-field="recipients">
       <div
         class="flex h-[45px] w-full cursor-default items-center gap-3 rounded-t-xl border border-[#afafaf] bg-[#f9f9f9] px-4 text-left text-base font-bold text-[#1A1E24]"
       >
@@ -241,7 +246,7 @@
           >
             <template #header>
               <tr>
-                <th class="w-14">
+                <th class="is-left w-14">
                   <UCheckbox
                     :model-value="allSelected"
                     @update:model-value="toggleAll"
@@ -250,13 +255,13 @@
                 <th class="w-20 min-w-20 max-w-20">ลำดับ</th>
                 <th class="is-left">ชื่อ - นามสกุล</th>
                 <th class="is-left">ตำแหน่ง</th>
-                <th class="is-left">ช่องทางที่ได้รับข้อมูลติดต่อ</th>
+                <th class="is-left">ช่องทางที่มีข้อมูลติดต่อ</th>
               </tr>
             </template>
 
             <template #body="{ items: rows }">
               <tr v-for="(row, index) in rows" :key="row.key">
-                <td>
+                <td class="is-left">
                   <UCheckbox v-model="row.selected" />
                 </td>
                 <td class="w-20 min-w-20 max-w-20">{{ index + 1 }}</td>

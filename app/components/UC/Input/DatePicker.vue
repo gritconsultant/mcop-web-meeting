@@ -64,10 +64,16 @@
           @click="closeHeadDropdowns"
         >
           <template v-if="showTimePart && !showDatePart">
-            <div
-              class="flex justify-center gap-2"
-              :class="showDatePart ? 'mb-2' : ''"
-            >
+            <div class="mb-5 flex justify-end">
+              <button
+                type="button"
+                class="cursor-pointer text-[11px] font-medium leading-none text-[#0066da] hover:underline"
+                @click="selectToday"
+              >
+                วันนี้
+              </button>
+            </div>
+            <div class="flex justify-center gap-2">
               <!-- ชั่วโมง -->
               <div class="relative w-[80px]">
                 <div
@@ -567,6 +573,14 @@ const selectHour = (hour: number) => {
   currentHour.value = hour;
   openDropdown.value = null;
   commitFromParts();
+};
+
+const selectToday = () => {
+  resetToToday();
+  openDropdown.value = null;
+  if (showDatePart.value && isDayDisabled(currentDay.value)) return;
+  commitFromParts();
+  showPanel.value = false;
 };
 
 const selectMinute = (minute: number) => {

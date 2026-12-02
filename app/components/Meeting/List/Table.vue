@@ -27,7 +27,7 @@
           <th class="w-[200px]">วันที่ประชุม</th>
           <th class="is-left">คณะ</th>
           <th class="is-left">สถานที่</th>
-          <th class="w-[120px]">ผู้เข้าร่วม</th>
+          <th class="w-[150px]">ผู้เข้าร่วม (ท่าน)</th>
           <th class="w-[140px]">สถานะการประชุม</th>
           <th :class="actionClass" />
         </tr>
@@ -40,7 +40,7 @@
           <td>{{ formatMeetingDateTime(item.meetingDate) }}</td>
           <td class="is-left">{{ item.committee }}</td>
           <td class="is-left">{{ item.location }}</td>
-          <td>{{ item.attendees }} ท่าน</td>
+          <td>{{ item.attendees }}</td>
           <td>
             <MeetingStatusBadge
               :status="item.status"
@@ -59,8 +59,8 @@
                 <img
                   :src="viewIcon"
                   alt=""
-                  width="32"
-                  height="32"
+                  width="30"
+                  height="30"
                 />
               </button>
             </slot>

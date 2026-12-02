@@ -91,7 +91,7 @@
           <button
             type="button"
             class="inline-flex h-8 items-center justify-center gap-2 rounded-md border-[0.7px] border-[#7c7c7c] bg-white px-4 text-sm font-bold text-[#0066da]"
-            @click="onAddAgenda"
+            @click="openAddAgenda"
           >
             <UIcon name="i-lucide-plus" class="size-5" />
             เพิ่มระเบียบวาระ
@@ -102,7 +102,7 @@
 
     <section class="meeting-form-agenda__detail min-w-0 flex-1">
       <div
-        v-if="!selectedTopic"
+        v-if="!selectedAgenda"
         class="flex min-h-[360px] items-center justify-center text-sm text-[#1A1E24]"
       >
         กรุณาเลือกระเบียบวาระ
@@ -111,7 +111,7 @@
       <template v-else>
         <div class="mb-2.5 flex h-10 items-center justify-between gap-3 py-1">
           <h2 class="m-0 min-w-0 flex-1 text-xl font-bold leading-tight text-[#1A1E24]">
-            {{ selectedAgenda?.label || "ระเบียบวาระ" }}
+            {{ selectedAgenda.label || "ระเบียบวาระ" }}
           </h2>
           <UCButton
             type="delete"
@@ -121,7 +121,14 @@
           />
         </div>
 
-        <div class="overflow-hidden rounded-xl border border-[#afafaf]">
+        <div
+          v-if="!selectedTopic"
+          class="flex min-h-[320px] items-center justify-center text-sm text-[#1A1E24]"
+        >
+          กรุณาเพิ่มหรือเลือกเรื่อง
+        </div>
+
+        <div v-else class="overflow-hidden rounded-xl border border-[#afafaf]">
           <div
             class="flex h-[45px] items-center justify-between gap-3 rounded-t-xl border-b border-[#afafaf] bg-[#f9f9f9] px-4"
           >
@@ -168,12 +175,48 @@
         </div>
       </template>
     </section>
+
+    <ModalLayout
+      :open="addAgendaOpen"
+      title="เพิ่มระเบียบวาระ"
+      panel-class="max-w-[800px]"
+      @close="closeAddAgenda"
+    >
+      <div class="flex flex-col gap-4">
+        <UCFormField label="ระเบียบวาระ" name="agenda_type" required>
+          <UCSelectInput
+            v-model="newAgendaType"
+            :items="agendaTypeItems"
+            placeholder="เลือกระเบียบวาระ"
+          />
+        </UCFormField>
+        <UCFormField
+          v-if="newAgendaType === 'other'"
+          label="ชื่อระเบียบวาระ"
+          name="agenda_title"
+        >
+          <UCInput v-model="newAgendaTitle" placeholder="เรื่องอื่น ๆ" />
+        </UCFormField>
+      </div>
+
+      <template #footer>
+        <UCButton type="outline" label="ยกเลิก" @click="closeAddAgenda" />
+        <UCButton
+          type="primary"
+          label="บันทึก"
+          :disabled="!newAgendaType"
+          @click="onConfirmAddAgenda"
+        />
+      </template>
+    </ModalLayout>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { MeetingAgendaDraft } from "#shared/types/meeting";
+import { MEETING_AGENDA_TYPES } from "#shared/types/meeting";
+import type { UCSelectItem } from "#shared/types/select";
 import panelCollapseIcon from "~/assets/icon/meeting/panel-collapse.svg";
 import trashRedIcon from "~/assets/icon/meeting/trash-red.svg";
 
@@ -215,28 +258,67 @@ const selectTopic = (agendaKey: string, topicKey: string) => {
   selectedTopicKey.value = topicKey;
 };
 
-const onAddAgenda = () => {
-  const no = agendas.value.length + 1;
+const typeLabel = (type: string) =>
+  MEETING_AGENDA_TYPES.find((t) => t.value === type)?.label ?? "";
+
+const buildLabel = (agenda: MeetingAgendaDraft, no: number) => {
+  const name =
+    agenda.agendaType === "other"
+      ? agenda.agendaTitle?.trim() || typeLabel("other")
+      : typeLabel(agenda.agendaType);
+  if (!name) {
+    const rest = agenda.label?.replace(/^ระเบียบวาระที่\s*\d+\s*/, "") ?? "";
+    return `ระเบียบวาระที่ ${no} ${rest}`.trim();
+  }
+  return `ระเบียบวาระที่ ${no} ${name}`;
+};
+
+const renumber = (rows: MeetingAgendaDraft[]) =>
+  rows.map((agenda, index) => ({
+    ...agenda,
+    label: buildLabel(agenda, index + 1),
+  }));
+
+const addAgendaOpen = ref(false);
+const newAgendaType = ref<string | undefined>(undefined);
+const newAgendaTitle = ref("");
+
+// ประเภทที่เพิ่มแล้วเลือกซ้ำไม่ได้ ยกเว้น "เรื่องอื่น ๆ"
+const agendaTypeItems = computed<UCSelectItem[]>(() => {
+  const used = new Set(agendas.value.map((a) => a.agendaType));
+  return MEETING_AGENDA_TYPES.filter(
+    (t) => t.value === "other" || !used.has(t.value),
+  ).map((t) => ({ value: t.value, label: t.label }));
+});
+
+const openAddAgenda = () => {
+  newAgendaType.value = undefined;
+  newAgendaTitle.value = "";
+  addAgendaOpen.value = true;
+};
+
+const closeAddAgenda = () => {
+  addAgendaOpen.value = false;
+};
+
+const onConfirmAddAgenda = () => {
+  const agendaType = newAgendaType.value;
+  if (!agendaType) return;
   const agendaKey = createDraftKey();
-  const topicKey = createDraftKey();
-  agendas.value = [
+  agendas.value = renumber([
     ...agendas.value,
     {
       key: agendaKey,
-      label: `ระเบียบวาระที่ ${no} เรื่องอื่น ๆ`,
-      agendaType: "other",
-      topics: [
-        {
-          key: topicKey,
-          title: "",
-          detail: "",
-          files: [],
-        },
-      ],
+      label: "",
+      agendaType,
+      agendaTitle:
+        agendaType === "other" ? newAgendaTitle.value.trim() : undefined,
+      topics: [],
     },
-  ];
+  ]);
   selectedAgendaKey.value = agendaKey;
-  selectedTopicKey.value = topicKey;
+  selectedTopicKey.value = null;
+  addAgendaOpen.value = false;
 };
 
 const onAddTopic = (agendaKey: string) => {
@@ -255,8 +337,8 @@ const onAddTopic = (agendaKey: string) => {
 
 const onDeleteAgenda = () => {
   if (!selectedAgendaKey.value) return;
-  agendas.value = agendas.value.filter(
-    (a) => a.key !== selectedAgendaKey.value,
+  agendas.value = renumber(
+    agendas.value.filter((a) => a.key !== selectedAgendaKey.value),
   );
 };
 
