@@ -188,6 +188,10 @@ export const useSystemConfig = () => {
     return isFscp.value ? "FSCP" : "SCTP";
   });
 
+  const orgTypeLabel = computed(() =>
+    isFscp.value ? "ชุมนุมสหกรณ์" : "สหกรณ์",
+  );
+
   return {
     systemConfig: systemConfigState,
     deploymentSlug,
@@ -198,6 +202,7 @@ export const useSystemConfig = () => {
     orgNameAbbTh,
     orgNameEn,
     orgNameAbbEn,
+    orgTypeLabel,
     fetchConfig,
   };
 };

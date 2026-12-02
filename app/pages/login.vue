@@ -92,7 +92,7 @@
             ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน
           </p>
           <p class="mt-1 text-xs text-[#7C7C7C]">
-            กรุณาติดต่อผู้ดูแลระบบของสหกรณ์
+            กรุณาติดต่อผู้ดูแลระบบของ{{ orgTypeLabel }}
           </p>
         </div>
 
@@ -122,7 +122,7 @@ definePageMeta({ layout: "login", public: true });
 useHead({ title: "เข้าสู่ระบบ — ระบบประชุม" });
 
 const route = useRoute();
-const { orgName, orgNameEn } = useSystemConfig();
+const { orgName, orgNameEn, orgTypeLabel } = useSystemConfig();
 const isNoAccess = computed(() => route.query.error === MEETING_NO_ACCESS_ERROR);
 const { isEnabled: ssoEnabled, startLogin } = useKeycloakSso();
 const ssoLoading = ref(false);
