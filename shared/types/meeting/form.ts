@@ -52,7 +52,7 @@ export interface MeetingAgendaTopicDraft {
   files: CurrentlyFile[];
 }
 
-/** ประเภทระเบียบวาระ (meeting_agenda_type) ตาม API */
+
 export const MEETING_AGENDA_TYPES = [
   { value: "minutes_approval", label: "รับรองรายงานการประชุม" },
   { value: "chairman_announcement", label: "เรื่องที่ประธานแจ้งให้ที่ประชุมทราบ" },

@@ -65,7 +65,7 @@
       </div>
     </section>
 
-    <div class="h-px w-full bg-[#afafaf]" />
+
 
     <section v-if="form.isEmail" class="flex w-full flex-col">
       <button
@@ -75,15 +75,6 @@
         @click="togglePanel('email')"
       >
         <span class="min-w-0 flex-1">อีเมล</span>
-        <span
-          class="inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold"
-          :class="emailReady ? readyBadgeClass : pendingBadgeClass"
-        >
-          {{ emailReady ? "พร้อมส่ง" : "ยังไม่ครบ" }} · {{ selectedCount }}/{{
-            recipients.length
-          }}
-          ราย มีอีเมล
-        </span>
         <UIcon
           :name="
             panelOpen.email ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
@@ -130,15 +121,6 @@
         @click="togglePanel('sms')"
       >
         <span class="min-w-0 flex-1">SMS</span>
-        <span
-          class="inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold"
-          :class="smsReady ? readyBadgeClass : pendingBadgeClass"
-        >
-          {{ smsReady ? "พร้อมส่ง" : "ยังไม่ครบ" }} · {{ selectedCount }}/{{
-            recipients.length
-          }}
-          ราย มีเบอร์โทร
-        </span>
         <UIcon
           :name="
             panelOpen.sms ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
@@ -175,15 +157,6 @@
         @click="togglePanel('line')"
       >
         <span class="min-w-0 flex-1">LINE</span>
-        <span
-          class="inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold"
-          :class="lineReady ? readyBadgeClass : pendingBadgeClass"
-        >
-          {{ lineReady ? "พร้อมส่ง" : "ยังไม่ครบ" }} · {{ selectedCount }}/{{
-            recipients.length
-          }}
-          ราย ผูก LINE ไว้แล้ว
-        </span>
         <UIcon
           :name="
             panelOpen.line ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
@@ -309,16 +282,7 @@ const errors = computed(() => props.errors);
 
 type InvitePanelKey = "email" | "sms" | "line";
 
-const readyBadgeClass = "bg-[#d5feef] text-[#008e6d]";
 const pendingBadgeClass = "bg-[#fff0e5] text-[#ff6e00]";
-
-const filled = (value: string) => value.trim().length > 0;
-
-const emailReady = computed(
-  () => filled(form.value.emailSubject) && filled(form.value.emailBody),
-);
-const smsReady = computed(() => filled(form.value.smsMessage));
-const lineReady = computed(() => filled(form.value.lineMessage));
 
 const panelOpen = ref<Record<InvitePanelKey, boolean>>({
   email: true,

@@ -78,7 +78,6 @@
 <script setup lang="ts">
 import { reactive, ref, onMounted } from "vue";
 import type {
-  MeetingListApiRow,
   MeetingListFilters,
   MeetingListItem,
   MeetingListQuery,
@@ -89,109 +88,6 @@ import { usePagination } from "~/composables/usePagination";
 import service from "~/service";
 import addIcon from "~/assets/icon/meeting/add-plus.svg";
 
-const MEETING_LIST_MOCK: MeetingListApiRow[] = [
-  {
-    id: "c3d4e5f6-a7b8-4c9d-90e1-f2a3b4c5d6e8",
-    meeting_committee_id: "123e4567-e89b-12d3-a456-426614174000",
-    meeting_set_id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-    meeting_no: null,
-    start_at: "2025-08-26T13:00:00",
-    end_at: null,
-    location: "ห้องประชุมชั้น 5 อาคารสำนักงาน",
-    status: "draft",
-    status_name: "ฉบับร่าง",
-    member_count: 15,
-    topic_count: 0,
-    approved_topic_count: 0,
-    created_at: "2025-08-10T09:00:00",
-    updated_at: "2025-08-10T09:30:00",
-    meeting_committee: {
-      id: "123e4567-e89b-12d3-a456-426614174000",
-      name: "คณะกรรมการดำเนินการ",
-    },
-    meeting_set: {
-      id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-      set_number: 47,
-      year: "2568",
-    },
-  },
-  {
-    id: "d4e5f6a7-b8c9-4d0e-91f2-a3b4c5d6e7f8",
-    meeting_committee_id: "123e4567-e89b-12d3-a456-426614174000",
-    meeting_set_id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-    meeting_no: 6,
-    start_at: "2025-07-28T13:00:00",
-    end_at: "2025-07-28T15:40:00",
-    location: "ห้องประชุมชั้น 5",
-    status: "completed",
-    status_name: "เสร็จสิ้น",
-    member_count: 15,
-    topic_count: 15,
-    approved_topic_count: 15,
-    created_at: "2025-07-01T09:00:00",
-    updated_at: "2025-07-28T15:40:00",
-    meeting_committee: {
-      id: "123e4567-e89b-12d3-a456-426614174000",
-      name: "คณะกรรมการดำเนินการ",
-    },
-    meeting_set: {
-      id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-      set_number: 47,
-      year: "2568",
-    },
-  },
-  {
-    id: "e5f6a7b8-c9d0-4e1f-92a3-b4c5d6e7f8a9",
-    meeting_committee_id: "987fcdeb-51a2-43d7-9012-345678901234",
-    meeting_set_id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-    meeting_no: 5,
-    start_at: "2025-06-25T09:00:00",
-    end_at: "2025-06-25T11:30:00",
-    location: "ห้องประชุมชั้น 5",
-    status: "completed",
-    status_name: "เสร็จสิ้น",
-    member_count: 15,
-    topic_count: 8,
-    approved_topic_count: 8,
-    created_at: "2025-06-01T09:00:00",
-    updated_at: "2025-06-25T11:30:00",
-    meeting_committee: {
-      id: "987fcdeb-51a2-43d7-9012-345678901234",
-      name: "คณะกรรมการเงินกู้",
-    },
-    meeting_set: {
-      id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-      set_number: 47,
-      year: "2568",
-    },
-  },
-  {
-    id: "f6a7b8c9-d0e1-4f2a-93b4-c5d6e7f8a9b0",
-    meeting_committee_id: "123e4567-e89b-12d3-a456-426614174000",
-    meeting_set_id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-    meeting_no: 4,
-    start_at: "2025-05-24T13:00:00",
-    end_at: "2025-05-24T16:00:00",
-    location: "ห้องประชุมชั้น 5",
-    status: "completed",
-    status_name: "เสร็จสิ้น",
-    member_count: 18,
-    topic_count: 10,
-    approved_topic_count: 10,
-    created_at: "2025-05-01T09:00:00",
-    updated_at: "2025-05-24T16:00:00",
-    meeting_committee: {
-      id: "123e4567-e89b-12d3-a456-426614174000",
-      name: "คณะกรรมการดำเนินการ",
-    },
-    meeting_set: {
-      id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-      set_number: 47,
-      year: "2568",
-    },
-  },
-];
-
 const STATUSES = new Set<MeetingStatus>([
   "draft",
   "waiting",
@@ -200,6 +96,8 @@ const STATUSES = new Set<MeetingStatus>([
   "ended",
   "completed",
 ]);
+
+const EDITABLE_STATUSES = new Set<MeetingStatus>(["draft", "waiting"]);
 
 const mapRow = (e: any): MeetingListItem => {
   const statusRaw = e?.status ?? "waiting";
@@ -221,6 +119,9 @@ const mapRow = (e: any): MeetingListItem => {
     attendees: e?.member_count ?? 0,
     status,
     statusName: e?.status_name?.trim?.() || MEETING_STATUS_LABEL[status],
+    canEdit: EDITABLE_STATUSES.has(status),
+    topicCount: e?.topic_count ?? 0,
+    approvedTopicCount: e?.approved_topic_count ?? 0,
   };
 };
 
@@ -252,7 +153,6 @@ const filters = ref<MeetingListFilters>({
   location: "",
 });
 const items = ref<MeetingListItem[]>([]);
-const usingMock = ref(false);
 
 const syncFiltersToQuery = () => {
   query.meeting_no = parseMeetingNo(filters.value.meetingNo);
@@ -264,7 +164,6 @@ const syncFiltersToQuery = () => {
 
 const fetchList = async () => {
   loading.value = true;
-  usingMock.value = false;
   syncFiltersToQuery();
 
   try {
@@ -291,34 +190,6 @@ const fetchList = async () => {
   }
 };
 
-const applyMockPage = () => {
-  let rows = [...MEETING_LIST_MOCK];
-
-  const meetingNo = parseMeetingNo(filters.value.meetingNo);
-  if (meetingNo != null) {
-    rows = rows.filter((r) => r.meeting_no === meetingNo);
-  }
-
-  const meetingDate = filters.value.meetingDate?.trim()?.slice(0, 10);
-  if (meetingDate) {
-    rows = rows.filter((r) => r.start_at.startsWith(meetingDate));
-  }
-
-  const location = filters.value.location.trim().toLowerCase();
-  if (location) {
-    rows = rows.filter((r) => r.location.toLowerCase().includes(location));
-  }
-
-  const total = rows.length;
-  const size = query.size;
-  const from = Math.min(query.from, Math.max(0, total - (total ? 1 : 0)));
-  const aligned = Math.floor(from / size) * size;
-  query.from = total === 0 ? 0 : aligned;
-
-  items.value = rows.slice(query.from, query.from + size).map(mapRow);
-  setPagination({ from: query.from, size, total });
-};
-
 const onSearch = () => {
   query.from = 0;
   fetchList();
@@ -326,19 +197,11 @@ const onSearch = () => {
 
 const onPageChange = (from: number) => {
   applyPage(query, from);
-  if (usingMock.value) {
-    applyMockPage();
-    return;
-  }
   fetchList();
 };
 
 const onPageSizeChange = (size: number) => {
   applyPageSize(query, size);
-  if (usingMock.value) {
-    applyMockPage();
-    return;
-  }
   fetchList();
 };
 

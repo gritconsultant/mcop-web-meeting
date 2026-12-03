@@ -52,8 +52,8 @@
               <button
                 type="button"
                 class="meeting-list-table__view"
-                aria-label="ดูรายละเอียด"
-                title="ดูรายละเอียด"
+                :aria-label="item.canEdit ? 'แก้ไขวาระการประชุม' : 'ดูรายละเอียด'"
+                :title="item.canEdit ? 'แก้ไขวาระการประชุม' : 'ดูรายละเอียด'"
                 @click="emit('view', item)"
               >
                 <img
