@@ -29,6 +29,9 @@ export interface MeetingListItem {
   attendees: number;
   status: MeetingStatus;
   statusName: string;
+  canEdit?: boolean;
+  topicCount?: number;
+  approvedTopicCount?: number;
 }
 
 export interface MeetingListFilters {

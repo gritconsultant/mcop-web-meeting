@@ -1,98 +1,93 @@
 <template>
   <div class="meeting-form-page">
     <div class="meeting-form-page__card">
-      <UCBreadcrumb :items="breadcrumbs" />
+      <MeetingFormSkeleton v-if="loading" />
 
-      <div class="meeting-form-page__title">
-        <h1>{{ pageTitle }}</h1>
-        <UCSkeleton
-          v-if="!isCreate && loading"
-          variant="badge"
-          width="200px"
-          height="28px"
-          rounded="full"
-        />
-        <MeetingStatusBadge
-          v-else-if="!isCreate"
-          :status="status"
-          :status-name="statusName"
-        />
-      </div>
+      <template v-else>
+        <UCBreadcrumb :items="breadcrumbs" />
 
-      <MeetingFormStepper
-        :steps="FORM_STEPS"
-        :current="step"
-        @select="onSelectStep"
-      />
-
-      <div class="meeting-form-page__body">
-        <UCSkeletonPageForm v-if="loading" />
-
-        <div v-else class="m-0 min-w-0">
-        <MeetingFormStepInfo
-          v-if="step === 0"
-          v-model:form="infoForm"
-          v-model:guests="guests"
-          :meeting-no-label="meetingNoLabel"
-          :set-items="setItems"
-          :committee-items="committeeItems"
-          :loading-sets="loadingSets"
-          :loading-committees="loadingCommittees"
-          :loading-members="loadingMembers"
-          :editable="canEdit"
-          :postpone-hint="canPostpone"
-          :members="members"
-          :errors="infoErrors"
-        />
-
-        <fieldset
-          v-else
-          :disabled="!canEdit"
-          class="m-0 min-w-0 border-0 p-0"
-        >
-          <MeetingFormStepInvite
-            v-if="step === 1"
-            v-model:form="inviteForm"
-            v-model:recipients="recipients"
-            :errors="inviteErrors"
-          />
-
-          <MeetingFormStepAgenda
-            v-else-if="step === 2"
-            v-model:agendas="agendas"
-          />
-
-          <MeetingFormStepReview
-            v-else
-            :agendas="agendas"
-          />
-        </fieldset>
-        </div>
-      </div>
-
-      <div class="meeting-form-page__footer">
-        <UCButton
-          type="outline"
-          label="ย้อนกลับ"
-          :disabled="footerBusy"
-          @click="onBack"
-        />
-        <div class="meeting-form-page__footer-actions">
-          <UCButton
-            v-if="canEdit && showDraftButton"
-            type="add"
-            label="บันทึกฉบับร่าง"
-            :disabled="footerBusy"
-            @click="onSaveDraft"
-          />
-          <UCButton
-            type="primary"
-            :label="primaryLabel"
-            :disabled="footerBusy"
-            @click="onNext"
+        <div class="meeting-form-page__title">
+          <h1>{{ pageTitle }}</h1>
+          <MeetingStatusBadge
+            v-if="!isCreate"
+            :status="status"
+            :status-name="statusName"
           />
         </div>
-      </div>
+
+        <MeetingFormStepper
+          :steps="FORM_STEPS"
+          :current="step"
+          @select="onSelectStep"
+        />
+
+        <div class="meeting-form-page__body">
+          <div class="m-0 min-w-0">
+            <MeetingFormStepInfo
+              v-if="step === 0"
+              v-model:form="infoForm"
+              v-model:guests="guests"
+              :meeting-no-label="meetingNoLabel"
+              :set-items="setItems"
+              :committee-items="committeeItems"
+              :loading-sets="loadingSets"
+              :loading-committees="loadingCommittees"
+              :loading-members="loadingMembers"
+              :editable="canEdit"
+              :postpone-hint="canPostpone"
+              :members="members"
+              :errors="infoErrors"
+            />
+
+            <fieldset
+              v-else
+              :disabled="!canEdit"
+              class="m-0 min-w-0 border-0 p-0"
+            >
+              <MeetingFormStepInvite
+                v-if="step === 1"
+                v-model:form="inviteForm"
+                v-model:recipients="recipients"
+                :errors="inviteErrors"
+              />
+
+              <MeetingFormStepAgenda
+                v-else-if="step === 2"
+                v-model:agendas="agendas"
+              />
+
+              <MeetingFormStepReview
+                v-else
+                :agendas="agendas"
+              />
+            </fieldset>
+          </div>
+        </div>
+
+        <div class="meeting-form-page__footer">
+          <UCButton
+            type="outline"
+            label="ย้อนกลับ"
+            :disabled="footerBusy"
+            @click="onBack"
+          />
+          <div class="meeting-form-page__footer-actions">
+            <UCButton
+              v-if="canEdit && showDraftButton"
+              type="add"
+              label="บันทึกฉบับร่าง"
+              :disabled="footerBusy"
+              @click="onSaveDraft"
+            />
+            <UCButton
+              type="primary"
+              :label="primaryLabel"
+              :disabled="footerBusy"
+              @click="onNext"
+            />
+          </div>
+        </div>
+      </template>
     </div>
   </div>
 </template>

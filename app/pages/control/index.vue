@@ -55,18 +55,28 @@
         :loading="loading"
         :pagination="pagination"
         :page-sizes="[5, 10, 20, 30]"
-        action-class="w-[150px]"
+        action-class="w-[170px]"
         @page-change="onPageChange"
         @page-size-change="onPageSizeChange"
       >
         <template #action="{ item }">
-          <UCButton
+          <div
             v-if="item.status === 'waiting' || item.status === 'meeting'"
-            type="primary"
-            :label="item.status === 'meeting' ? 'จบการประชุม' : 'เริ่มการประชุม'"
-            :disabled="actingId === item.id"
-            @click="onControl(item)"
-          />
+            class="flex flex-col items-center gap-1"
+          >
+            <p
+              v-if="item.status === 'meeting'"
+              class="m-0 whitespace-nowrap text-[11px] font-medium text-[#0066da]"
+            >
+              เริ่มประชุมแล้ว {{ formatStartedAt(item.meetingDate) }}
+            </p>
+            <UCButton
+              type="primary"
+              :label="item.status === 'meeting' ? 'จบการประชุม' : 'เริ่มการประชุม'"
+              :disabled="actingId === item.id"
+              @click="onControl(item)"
+            />
+          </div>
         </template>
       </MeetingListTable>
     </div>
@@ -149,6 +159,82 @@ const mapRow = (e: any): MeetingListItem => {
     attendees: e?.member_count ?? 0,
     status,
     statusName: e?.status_name?.trim?.() || MEETING_STATUS_LABEL[status],
+    topicCount: e?.topic_count ?? 0,
+    approvedTopicCount: e?.approved_topic_count ?? 0,
+  };
+};
+
+const formatStartedAt = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleTimeString("th-TH", {
+    timeZone: "Asia/Bangkok",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }) + " น.";
+};
+
+const formatDuration = (startAt: string) => {
+  const start = new Date(startAt).getTime();
+  if (Number.isNaN(start)) return "-";
+  const mins = Math.max(0, Math.floor((Date.now() - start) / 60000));
+  const hours = Math.floor(mins / 60);
+  const remain = mins % 60;
+  if (hours <= 0) return `${remain} นาที`;
+  if (remain <= 0) return `${hours} ชม.`;
+  return `${hours} ชม. ${remain} นาที`;
+};
+
+const countEndSummary = async (item: MeetingListItem) => {
+  let present = 0;
+  let totalMembers = item.attendees;
+  let considered = item.approvedTopicCount ?? 0;
+  let totalTopics = item.topicCount ?? 0;
+  let resolutionCount = considered;
+
+  try {
+    const [infoResp, membersResp] = await Promise.all([
+      service.meeting.getMeeting(item.id),
+      service.meeting.getMeetingMembers(item.id),
+    ]);
+    const info = infoResp as any;
+    const members = membersResp as any;
+
+    if (members?.code == "200" && Array.isArray(members.data)) {
+      totalMembers = members.data.length;
+      present = members.data.filter(
+        (m: any) => m?.attendance_status != null && m.attendance_status !== "",
+      ).length;
+    }
+
+    const agendas = info?.data?.agendas;
+    if (info?.code == "200" && Array.isArray(agendas)) {
+      const topics = agendas.flatMap((a: any) =>
+        Array.isArray(a?.topics) ? a.topics : [],
+      );
+      totalTopics = topics.length;
+      considered = topics.filter(
+        (t: any) =>
+          t?.resolution_type != null ||
+          (typeof t?.resolution_note === "string" &&
+            t.resolution_note.trim() !== ""),
+      ).length;
+      resolutionCount = topics.filter(
+        (t: any) => t?.resolution_status != null || t?.resolution_type != null,
+      ).length;
+    }
+  } catch {
+    // ใช้ค่าจากรายการเมื่อดึงรายละเอียดไม่ได้
+  }
+
+  return {
+    present,
+    totalMembers,
+    considered,
+    totalTopics,
+    resolutionCount,
+    agendaCount: totalTopics,
   };
 };
 
@@ -236,32 +322,51 @@ const onControl = async (item: MeetingListItem) => {
   const ending = item.status === "meeting";
 
   actingId.value = item.id;
-  let agendaCount = "-";
-  try {
-    const info = (await service.meeting.getMeeting(item.id)) as any;
-    const agendas = info?.data?.agendas;
-    if (Array.isArray(agendas)) agendaCount = `${agendas.length} เรื่อง`;
-  } catch {
-    // ใช้ "-" เมื่อดึงรายละเอียดวาระไม่ได้
-  }
+  const summary = await countEndSummary(item);
 
-  const ok = await showAlertConfirmWithDetails({
+  const details = ending
+    ? [
+        { label: "ครั้งที่ :", value: item.meetingNo },
+        { label: "เวลาที่ใช้ :", value: formatDuration(item.meetingDate) },
+        {
+          label: "ผู้เข้าร่วม :",
+          value: `${summary.present}/${summary.totalMembers} ท่าน`,
+        },
+        {
+          label: "วาระที่พิจารณาแล้ว :",
+          value: `${summary.considered}/${summary.totalTopics}`,
+        },
+        {
+          label: "มติที่บันทึก :",
+          value: `${summary.resolutionCount} เรื่อง`,
+        },
+      ]
+    : [
+        { label: "ครั้งที่ :", value: item.meetingNo },
+        {
+          label: "วันที่ประชุม :",
+          value: `${formatDate(item.meetingDate, "Asia/Bangkok", "time")} น.`,
+        },
+        { label: "สถานที่ :", value: item.location },
+        { label: "คณะ :", value: item.committee },
+        { label: "ผู้เข้าร่วม :", value: `${item.attendees} ท่าน` },
+        {
+          label: "ระเบียบวาระ :",
+          value:
+            summary.agendaCount > 0 ? `${summary.agendaCount} เรื่อง` : "-",
+        },
+      ];
+
+  const confirmed = await showAlertConfirmWithDetails({
     title: ending ? "จบการประชุม" : "เริ่มการประชุม",
-    details: [
-      { label: "ครั้งที่ :", value: item.meetingNo },
-      {
-        label: "วันที่ประชุม :",
-        value: `${formatDate(item.meetingDate, "Asia/Bangkok", "time")} น.`,
-      },
-      { label: "สถานที่ :", value: item.location },
-      { label: "คณะ :", value: item.committee },
-      { label: "ผู้เข้าร่วม :", value: `${item.attendees} ท่าน` },
-      { label: "ระเบียบวาระ :", value: agendaCount },
-    ],
+    details,
+    checkbox: ending
+      ? { label: "ส่งสรุปการประชุม", defaultChecked: false }
+      : undefined,
     confirmButtonText: ending ? "ยืนยันจบการประชุม" : "ยืนยันเริ่มการประชุม",
     cancelButtonText: "ยกเลิก",
   });
-  if (!ok) {
+  if (!confirmed) {
     actingId.value = "";
     return;
   }
@@ -274,16 +379,41 @@ const onControl = async (item: MeetingListItem) => {
     if (code != "200") {
       await showAlert({
         type: "warning",
-        title: message || (ending ? "จบการประชุมไม่สำเร็จ" : "เริ่มการประชุมไม่สำเร็จ"),
+        title:
+          message ||
+          (ending ? "จบการประชุมไม่สำเร็จ" : "เริ่มการประชุมไม่สำเร็จ"),
         isToast: true,
       });
       return;
     }
-    await showAlert({
-      type: "success",
-      title: ending ? "จบการประชุมแล้ว" : "เริ่มการประชุมแล้ว",
-      isToast: true,
-    });
+
+    const sendSummary =
+      ending &&
+      typeof confirmed === "object" &&
+      confirmed.checkboxChecked === true;
+
+    if (ending) {
+      await showAlert({
+        type: "success",
+        title: "จบการประชุมแล้ว",
+        text: sendSummary
+          ? "ระบบจะจัดส่งสรุปตามการตั้งค่าของหลังบ้าน"
+          : undefined,
+        isToast: true,
+      });
+    } else {
+      const nowLabel = new Date().toLocaleTimeString("th-TH", {
+        timeZone: "Asia/Bangkok",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      await showAlert({
+        type: "success",
+        title: `เริ่มประชุมแล้ว ${nowLabel} น.`,
+        isToast: true,
+      });
+    }
     await fetchList();
   } catch (err: any) {
     await showAlert({
