@@ -1,4 +1,4 @@
-import type { Query } from "../query";
+import type { MeetingListQuery } from "./list";
 
 export interface ReportListItem {
   id: string;
@@ -97,12 +97,7 @@ export interface MeetingDetail {
   agendas: MeetingAgenda[];
 }
 
-export interface QueryMeetings extends Query {
-  meeting_no?: string;
-  meeting_date?: string;
-  location?: string;
-  statuses?: string;
-}
+export type QueryMeetings = MeetingListQuery;
 
 export interface MeetingMember {
   id: string | null;

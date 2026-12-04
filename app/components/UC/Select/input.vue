@@ -30,6 +30,7 @@
       value-key="value"
       label-key="label"
       :filter-fields="['label', 'tag']"
+      :ignore-filter="ignoreFilter"
       :placeholder="isOpen || !selectedItem ? placeholder : ''"
       :open-on-click="true"
       :highlight-on-hover="true"
@@ -114,6 +115,8 @@ const props = withDefaults(
     loading?: boolean;
     // แสดงปุ่ม × ล้างค่าที่เลือก (ไม่ส่ง = ซ่อน)
     clearable?: boolean;
+    // true = ไม่กรองฝั่ง client ให้ parent ยิง API ด้วย search เอง
+    ignoreFilter?: boolean;
   }>(),
   {
     clearable: false,
@@ -124,11 +127,13 @@ const props = withDefaults(
     hasMore: false,
     loadingMore: false,
     loading: false,
+    ignoreFilter: false,
   },
 );
 
 const emit = defineEmits<{
   (e: "load-more"): void;
+  (e: "update:search", value: string): void;
 }>();
 
 const modelValue = defineModel<string | undefined>();
@@ -150,8 +155,15 @@ const onClear = () => {
 
 const onOpenChange = (open: boolean) => {
   isOpen.value = open;
-  if (open) searchTerm.value = "";
+  if (open) {
+    searchTerm.value = "";
+    emit("update:search", "");
+  }
 };
+
+watch(searchTerm, (value) => {
+  emit("update:search", value);
+});
 
 // ---------- infinite scroll ----------
 const LOAD_MORE_THRESHOLD = 48; // px จากท้ายรายการ

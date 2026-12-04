@@ -1,3 +1,16 @@
+import type { Query } from "../query";
+
+export interface QueryMeetingCommittees extends Query {}
+
+export interface QueryMeetingSets extends Query {
+  year?: string;
+}
+
+export interface QueryMeetingCommitteeMembers extends Query {
+  meeting_committee_id: string;
+  meeting_set_id: string;
+}
+
 export interface Committee {
   id: string;
   name: string;

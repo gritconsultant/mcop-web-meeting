@@ -1,4 +1,5 @@
 import type { CurrentlyFile } from "../file";
+import type { Query } from "../query";
 
 export interface MeetingFormStep {
   key: string;
@@ -53,23 +54,27 @@ export interface MeetingAgendaTopicDraft {
 }
 
 
-export const MEETING_AGENDA_TYPES = [
-  { value: "minutes_approval", label: "รับรองรายงานการประชุม" },
-  { value: "chairman_announcement", label: "เรื่องที่ประธานแจ้งให้ที่ประชุมทราบ" },
-  { value: "resolution_approval", label: "เรื่องรับรองมติ" },
-  { value: "continued", label: "เรื่องสืบเนื่อง" },
-  { value: "informed", label: "เรื่องเสนอที่ประชุมทราบ" },
-  { value: "considered", label: "เรื่องเสนอที่ประชุมพิจารณา" },
-  { value: "other", label: "เรื่องอื่น ๆ" },
-] as const;
+/** ประเภทระเบียบวาระจาก GET /meeting/agenda-types */
+export interface MeetingAgendaType {
+  id: string;
+  name: string;
+  category?: string;
+  category_name?: string;
+  remark?: string | null;
+  is_enable?: boolean;
+}
+
+export interface QueryAgendaTypes extends Query {
+  category?: string;
+  is_enable?: boolean | string;
+}
 
 export interface MeetingAgendaDraft {
   key: string;
   id?: string;
   label: string;
-  agendaType: string;
-  /** ชื่อระเบียบวาระ เมื่อ agendaType = other */
-  agendaTitle?: string;
+  meetingAgendaTypeId: string;
+  agendaName: string;
   topics: MeetingAgendaTopicDraft[];
 }
 
