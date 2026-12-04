@@ -1,3 +1,4 @@
+import type { Query } from "../query";
 import type { MeetingCommitteeRef, MeetingSetRef } from "./committee";
 import type { MeetingStatus } from "./status";
 
@@ -40,16 +41,11 @@ export interface MeetingListFilters {
   location: string;
 }
 
-export interface MeetingListQuery {
-  from: number;
-  size: number;
-  sort_by?: string;
-  order_by?: string;
-  meeting_no?: number;
+export interface MeetingListQuery extends Query {
+  meeting_no?: number | string;
   meeting_date?: string;
   location?: string;
   statuses?: string;
-  search?: string;
   meeting_committee_id?: string;
   meeting_set_id?: string;
 }

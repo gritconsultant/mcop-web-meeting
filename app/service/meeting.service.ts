@@ -1,11 +1,19 @@
+import type {
+  MeetingListQuery,
+  QueryAgendaTypes,
+  QueryMeetingCommitteeMembers,
+  QueryMeetingCommittees,
+  QueryMeetingSets,
+  QueryTopicHistory,
+} from "#shared/types/meeting";
 import { client } from "./httpClient";
 
-export const getMeetings = (params?: Record<string, unknown>) => {
+export const getMeetings = (query: MeetingListQuery) => {
   return client({
     url: "/meeting/meetings",
     method: "GET",
     params: {
-      ...params,
+      ...query,
     },
   });
 };
@@ -54,32 +62,42 @@ export const getMeetingMembers = (id: string) => {
   });
 };
 
-export const getCommittees = (params?: Record<string, unknown>) => {
+export const getCommittees = (query: QueryMeetingCommittees) => {
   return client({
     url: "/hrm/meeting-committees",
     method: "GET",
     params: {
-      ...params,
+      ...query,
     },
   });
 };
 
-export const getCommitteeMembers = (params?: Record<string, unknown>) => {
+export const getCommitteeMembers = (query: QueryMeetingCommitteeMembers) => {
   return client({
     url: "/hrm/meeting-committee-members",
     method: "GET",
     params: {
-      ...params,
+      ...query,
     },
   });
 };
 
-export const getCommitteeSets = (params?: Record<string, unknown>) => {
+export const getCommitteeSets = (query: QueryMeetingSets) => {
   return client({
     url: "/hrm/meeting-sets",
     method: "GET",
     params: {
-      ...params,
+      ...query,
+    },
+  });
+};
+
+export const getAgendaTypes = (query: QueryAgendaTypes) => {
+  return client({
+    url: "/meeting/agenda-types",
+    method: "GET",
+    params: {
+      ...query,
     },
   });
 };
@@ -91,12 +109,12 @@ export const getMeetingGuests = (id: string) => {
   });
 };
 
-export const getTopicHistory = (params?: Record<string, unknown>) => {
+export const getTopicHistory = (query: QueryTopicHistory) => {
   return client({
     url: "/meeting/meeting-topics/history",
     method: "GET",
     params: {
-      ...params,
+      ...query,
     },
   });
 };

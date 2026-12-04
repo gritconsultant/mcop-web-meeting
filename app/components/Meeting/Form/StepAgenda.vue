@@ -185,17 +185,13 @@
       <div class="flex flex-col gap-4">
         <UCFormField label="ระเบียบวาระ" name="agenda_type" required>
           <UCSelectInput
-            v-model="newAgendaType"
+            v-model="newAgendaTypeId"
             :items="agendaTypeItems"
+            :loading="loadingTypes"
+            ignore-filter
             placeholder="เลือกระเบียบวาระ"
+            @update:search="emit('search-types', $event)"
           />
-        </UCFormField>
-        <UCFormField
-          v-if="newAgendaType === 'other'"
-          label="ชื่อระเบียบวาระ"
-          name="agenda_title"
-        >
-          <UCInput v-model="newAgendaTitle" placeholder="เรื่องอื่น ๆ" />
         </UCFormField>
       </div>
 
@@ -204,7 +200,7 @@
         <UCButton
           type="primary"
           label="บันทึก"
-          :disabled="!newAgendaType"
+          :disabled="!newAgendaTypeId"
           @click="onConfirmAddAgenda"
         />
       </template>
@@ -214,8 +210,10 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import type { MeetingAgendaDraft } from "#shared/types/meeting";
-import { MEETING_AGENDA_TYPES } from "#shared/types/meeting";
+import type {
+  MeetingAgendaDraft,
+  MeetingAgendaType,
+} from "#shared/types/meeting";
 import type { UCSelectItem } from "#shared/types/select";
 import panelCollapseIcon from "~/assets/icon/meeting/panel-collapse.svg";
 import trashRedIcon from "~/assets/icon/meeting/trash-red.svg";
@@ -223,6 +221,21 @@ import trashRedIcon from "~/assets/icon/meeting/trash-red.svg";
 const agendas = defineModel<MeetingAgendaDraft[]>("agendas", {
   required: true,
 });
+
+const props = withDefaults(
+  defineProps<{
+    agendaTypes?: MeetingAgendaType[];
+    loadingTypes?: boolean;
+  }>(),
+  {
+    agendaTypes: () => [],
+    loadingTypes: false,
+  },
+);
+
+const emit = defineEmits<{
+  (e: "search-types", value: string): void;
+}>();
 
 const selectedAgendaKey = ref<string | null>(null);
 const selectedTopicKey = ref<string | null>(null);
@@ -258,19 +271,16 @@ const selectTopic = (agendaKey: string, topicKey: string) => {
   selectedTopicKey.value = topicKey;
 };
 
-const typeLabel = (type: string) =>
-  MEETING_AGENDA_TYPES.find((t) => t.value === type)?.label ?? "";
+const typeName = (id: string) =>
+  props.agendaTypes.find((t) => t.id === id)?.name ?? "";
 
 const buildLabel = (agenda: MeetingAgendaDraft, no: number) => {
   const name =
-    agenda.agendaType === "other"
-      ? agenda.agendaTitle?.trim() || typeLabel("other")
-      : typeLabel(agenda.agendaType);
-  if (!name) {
-    const rest = agenda.label?.replace(/^ระเบียบวาระที่\s*\d+\s*/, "") ?? "";
-    return `ระเบียบวาระที่ ${no} ${rest}`.trim();
-  }
-  return `ระเบียบวาระที่ ${no} ${name}`;
+    agenda.agendaName?.trim() ||
+    typeName(agenda.meetingAgendaTypeId) ||
+    agenda.label?.replace(/^ระเบียบวาระที่\s*\d+\s*/, "") ||
+    "";
+  return `ระเบียบวาระที่ ${no} ${name}`.trim();
 };
 
 const renumber = (rows: MeetingAgendaDraft[]) =>
@@ -280,20 +290,14 @@ const renumber = (rows: MeetingAgendaDraft[]) =>
   }));
 
 const addAgendaOpen = ref(false);
-const newAgendaType = ref<string | undefined>(undefined);
-const newAgendaTitle = ref("");
+const newAgendaTypeId = ref<string | undefined>(undefined);
 
-// ประเภทที่เพิ่มแล้วเลือกซ้ำไม่ได้ ยกเว้น "เรื่องอื่น ๆ"
-const agendaTypeItems = computed<UCSelectItem[]>(() => {
-  const used = new Set(agendas.value.map((a) => a.agendaType));
-  return MEETING_AGENDA_TYPES.filter(
-    (t) => t.value === "other" || !used.has(t.value),
-  ).map((t) => ({ value: t.value, label: t.label }));
-});
+const agendaTypeItems = computed<UCSelectItem[]>(() =>
+  props.agendaTypes.map((t) => ({ value: t.id, label: t.name })),
+);
 
 const openAddAgenda = () => {
-  newAgendaType.value = undefined;
-  newAgendaTitle.value = "";
+  newAgendaTypeId.value = undefined;
   addAgendaOpen.value = true;
 };
 
@@ -302,17 +306,17 @@ const closeAddAgenda = () => {
 };
 
 const onConfirmAddAgenda = () => {
-  const agendaType = newAgendaType.value;
-  if (!agendaType) return;
+  const typeId = newAgendaTypeId.value;
+  if (!typeId) return;
+  const name = typeName(typeId);
   const agendaKey = createDraftKey();
   agendas.value = renumber([
     ...agendas.value,
     {
       key: agendaKey,
       label: "",
-      agendaType,
-      agendaTitle:
-        agendaType === "other" ? newAgendaTitle.value.trim() : undefined,
+      meetingAgendaTypeId: typeId,
+      agendaName: name,
       topics: [],
     },
   ]);

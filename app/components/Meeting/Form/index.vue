@@ -54,6 +54,9 @@
               <MeetingFormStepAgenda
                 v-else-if="step === 2"
                 v-model:agendas="agendas"
+                :agenda-types="agendaTypes"
+                :loading-types="loadingAgendaTypes"
+                @search-types="onSearchAgendaTypes"
               />
 
               <MeetingFormStepReview
@@ -94,19 +97,24 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { useDebounceFn } from "@vueuse/core";
 import type {
   Committee,
   CommitteeSet,
   MeetingAgendaDraft,
+  MeetingAgendaType,
   MeetingFormStep,
   MeetingInfoForm,
   MeetingInviteForm,
   MeetingInviteRecipient,
   MeetingPerson,
   MeetingStatus,
+  QueryAgendaTypes,
+  QueryMeetingCommitteeMembers,
+  QueryMeetingCommittees,
+  QueryMeetingSets,
 } from "#shared/types/meeting";
 import { MEETING_STATUS_LABEL } from "#shared/types/meeting";
-import type { Query } from "#shared/types/query";
 import type { UCSelectItem } from "#shared/types/select";
 import service from "~/service";
 
@@ -115,11 +123,31 @@ const props = defineProps<{
   meetingId?: string;
 }>();
 
-const queryMaster = reactive<Query>({
+const querySets = reactive<QueryMeetingSets>({
   from: 0,
   size: 99,
-  sort_by: "",
-  order_by: "",
+});
+
+const queryCommittees = reactive<QueryMeetingCommittees>({
+  from: 0,
+  size: 99,
+  sort_by: "created_at",
+  order_by: "asc",
+});
+
+const queryAgendaTypes = reactive<QueryAgendaTypes>({
+  from: 0,
+  size: 99,
+  sort_by: "created_at",
+  order_by: "asc",
+  is_enable: true,
+});
+
+const queryCommitteeMembers = reactive<QueryMeetingCommitteeMembers>({
+  from: 0,
+  size: 99,
+  meeting_committee_id: "",
+  meeting_set_id: "",
 });
 
 const employeeDisplayName = (emp: any) =>
@@ -136,10 +164,8 @@ const buildStartAt = (date?: string, time?: string) => {
 
 const agendaLabel = (a: any) => {
   const no = a?.agenda_no ?? "";
-  if (a?.agenda_type === "other") {
-    return `ระเบียบวาระที่ ${no} ${a?.agenda_title || "เรื่องอื่น ๆ"}`;
-  }
-  return `ระเบียบวาระที่ ${no} ${a?.agenda_type_name || ""}`.trim();
+  const name = a?.agenda_name || a?.agenda_type_name || a?.agenda_title || "";
+  return `ระเบียบวาระที่ ${no} ${name}`.trim();
 };
 
 const FORM_STEPS: MeetingFormStep[] = [
@@ -189,10 +215,12 @@ const committeeItems = ref<UCSelectItem[]>([]);
 const loadingSets = ref(false);
 const loadingCommittees = ref(false);
 const loadingMembers = ref(false);
+const loadingAgendaTypes = ref(false);
 const members = ref<MeetingPerson[]>([]);
 const guests = ref<MeetingPerson[]>([]);
 const recipients = ref<MeetingInviteRecipient[]>([]);
 const agendas = ref<MeetingAgendaDraft[]>([]);
+const agendaTypes = ref<MeetingAgendaType[]>([]);
 
 const isCreate = computed(
   () => props.mode === "create" && !activeMeetingId.value,
@@ -339,10 +367,7 @@ const mapMeetingMembers = (rows: any[]): MeetingPerson[] =>
 const fetchSets = async () => {
   loadingSets.value = true;
   try {
-    const resp = await service.meeting.getCommitteeSets({
-      from: queryMaster.from,
-      size: queryMaster.size,
-    });
+    const resp = await service.meeting.getCommitteeSets({ ...querySets });
     const { data, code } = resp as any;
     if (code == "200") {
       setItems.value = toSetItems(Array.isArray(data) ? data : []);
@@ -362,15 +387,48 @@ const fetchSets = async () => {
   }
 };
 
+const fetchAgendaTypes = async () => {
+  loadingAgendaTypes.value = true;
+  try {
+    const resp = await service.meeting.getAgendaTypes({ ...queryAgendaTypes });
+    const { data, code } = resp as any;
+    if (code == "200") {
+      agendaTypes.value = (Array.isArray(data) ? data : []).map((row: any) => ({
+        id: row?.id ?? "",
+        name: row?.name ?? "",
+        category: row?.category,
+        category_name: row?.category_name,
+        remark: row?.remark ?? null,
+        is_enable: row?.is_enable,
+      }));
+    } else {
+      agendaTypes.value = [];
+    }
+  } catch (err: any) {
+    agendaTypes.value = [];
+    showAlert({
+      type: "warning",
+      title: (err && "ดึงประเภทระเบียบวาระไม่สำเร็จ") || "",
+      text: err?.message || "",
+      isToast: true,
+    });
+  } finally {
+    loadingAgendaTypes.value = false;
+  }
+};
+
+const onSearchAgendaTypes = useDebounceFn((value: string) => {
+  const nextSearch = value.trim() || undefined;
+  if (nextSearch === queryAgendaTypes.search) return;
+  queryAgendaTypes.search = nextSearch;
+  queryAgendaTypes.from = 0;
+  fetchAgendaTypes();
+}, 800);
+
 const fetchCommittees = async () => {
   loadingCommittees.value = true;
   try {
-    const resp = await service.meeting.getCommittees({
-      from: queryMaster.from,
-      size: queryMaster.size,
-      sort_by: "created_at",
-      order_by: "asc",
-    });
+    const resp = await service.meeting.getCommittees({ ...queryCommittees });
     const { data, code } = resp as any;
     if (code == "200") {
       committeeItems.value = toCommitteeItems(Array.isArray(data) ? data : []);
@@ -415,12 +473,13 @@ const fetchRosterMembers = async () => {
   try {
     const rows: any[] = [];
     let total = 0;
+    queryCommitteeMembers.meeting_committee_id = committeeId;
+    queryCommitteeMembers.meeting_set_id = setId;
+    queryCommitteeMembers.from = 0;
     do {
+      queryCommitteeMembers.from = rows.length;
       const resp = await service.meeting.getCommitteeMembers({
-        meeting_committee_id: committeeId,
-        meeting_set_id: setId,
-        from: rows.length,
-        size: queryMaster.size,
+        ...queryCommitteeMembers,
       });
       const { data, code, paginate } = resp as any;
       if (code != "200") break;
@@ -584,8 +643,8 @@ const applyMeetingData = (data: any) => {
     key: a?.id || createDraftKey(),
     id: a?.id || undefined,
     label: agendaLabel(a),
-    agendaType: a?.agenda_type ?? "",
-    agendaTitle: a?.agenda_title ?? "",
+    meetingAgendaTypeId: a?.meeting_agenda_type_id ?? "",
+    agendaName: a?.agenda_name ?? a?.agenda_type_name ?? "",
     topics: (Array.isArray(a?.topics) ? a.topics : []).map((t: any) => ({
       key: t?.id || createDraftKey(),
       id: t?.id || undefined,
@@ -687,13 +746,7 @@ const buildPayload = (isDraft: boolean) => {
   payload.agendas = agendas.value.map((a, agendaIndex) => {
     const agenda: Record<string, unknown> = {
       agenda_no: agendaIndex + 1,
-      agenda_type: a.agendaType || "other",
-      agenda_title:
-        a.agendaType === "other"
-          ? a.agendaTitle?.trim() ||
-            a.label?.replace(/^ระเบียบวาระที่\s*\d+\s*/, "").trim() ||
-            "เรื่องอื่น ๆ"
-          : null,
+      meeting_agenda_type_id: a.meetingAgendaTypeId,
       topics: a.topics.map((t, topicIndex) => {
         const topic: Record<string, unknown> = {
           topic_no: topicIndex + 1,
@@ -822,6 +875,9 @@ const plainText = (html: string) =>
 
 const agendaError = () => {
   if (!agendas.value.length) return "ต้องมีอย่างน้อย 1 ระเบียบวาระ";
+  if (agendas.value.some((agenda) => !agenda.meetingAgendaTypeId)) {
+    return "กรุณาเลือกระเบียบวาระให้ครบ";
+  }
   if (agendas.value.some((agenda) => !agenda.topics.length)) {
     return "แต่ละระเบียบวาระต้องมีอย่างน้อย 1 เรื่อง";
   }
@@ -1019,7 +1075,7 @@ onMounted(async () => {
   window.addEventListener("beforeunload", onBeforeUnload);
   loading.value = true;
   activeMeetingId.value = props.meetingId ?? "";
-  await Promise.all([fetchCommittees(), fetchSets()]);
+  await Promise.all([fetchCommittees(), fetchSets(), fetchAgendaTypes()]);
   await fetchMeeting();
   await fetchMembers();
   loading.value = false;
