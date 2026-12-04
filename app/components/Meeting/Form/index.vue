@@ -418,8 +418,9 @@ const fetchAgendaTypes = async () => {
 };
 
 const onSearchAgendaTypes = useDebounceFn((value: string) => {
-  const search = value.trim();
-  queryAgendaTypes.search = search || undefined;
+  const nextSearch = value.trim() || undefined;
+  if (nextSearch === queryAgendaTypes.search) return;
+  queryAgendaTypes.search = nextSearch;
   queryAgendaTypes.from = 0;
   fetchAgendaTypes();
 }, 800);
