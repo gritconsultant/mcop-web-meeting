@@ -31,7 +31,7 @@
       @close="attendeeOpen = false"
     />
 
-    <div class="flex gap-6">
+    <div class="flex flex-col gap-4 lg:flex-row lg:gap-6">
       <UCAgendaSidebar
         v-model:open="agendaOpen"
         v-model:active="activeTopicId"
@@ -53,7 +53,7 @@
 
         <UCCard :title="activeTopic?.title">
           <div class="space-y-4">
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <h3 class="text-lg font-bold">{{ activeTopic?.heading }}</h3>
               <UCButton
                 type="edit-warning"
@@ -135,7 +135,7 @@ const meetingNo = computed(
 const agendas = computed(() =>
   (meeting.value?.agendas ?? []).map((a) => ({
     id: a.id,
-    title: `ระเบียบวาระที่ ${a.agenda_no} ${a.agenda_title ?? a.agenda_type_name}`,
+    title: `ระเบียบวาระที่ ${a.agenda_no} ${a.agenda_name}`,
     topics: a.topics.map((t) => ({
       ...t,
       heading: t.title,

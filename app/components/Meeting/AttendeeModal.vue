@@ -10,7 +10,7 @@
         :loading="loading"
         bg-class="rounded-lg bg-white"
       />
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <UCCardSummary
           v-for="item in items"
           :key="item.label"
