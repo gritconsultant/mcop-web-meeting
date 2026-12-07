@@ -1,5 +1,5 @@
 <template>
-  <aside v-if="open" class="w-72 shrink-0 border-r border-[#E4E7ED] pr-4">
+  <aside v-if="open" class="w-full shrink-0 border-[#E4E7ED] lg:w-72 lg:border-r lg:pr-4">
     <div class="mb-4 flex items-center justify-between">
       <h2 class="text-lg font-bold">{{ title }}</h2>
       <UCIconButton
