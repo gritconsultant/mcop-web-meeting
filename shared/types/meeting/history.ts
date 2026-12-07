@@ -56,7 +56,13 @@ export interface TopicHistorySnapshot {
 export interface TopicHistoryDetail extends Omit<TopicHistoryItem, "topic"> {
   old: TopicHistorySnapshot;
   new: TopicHistorySnapshot;
-  topic: Omit<TopicHistoryItem["topic"], "meeting"> & {
+  topic: Omit<TopicHistoryItem["topic"], "meeting" | "agenda"> & {
+    agenda: {
+      id: string;
+      agenda_no: number;
+      meeting_agenda_type_id: string;
+      agenda_name: string;
+    };
     detail: string | null;
     files: {
       id: string;

@@ -22,7 +22,10 @@
     <UCCard :title="topicTitle" class="mx-auto max-w-5xl">
       <div class="space-y-4">
         <UCCard title="สาระสำคัญ / รายละเอียด" accordion>
-          <div class="text-sm leading-6" v-html="sanitizedDetail" />
+          <div
+            class="overflow-x-auto break-words text-sm leading-6"
+            v-html="sanitizedDetail"
+          />
         </UCCard>
 
         <UCUpload
@@ -35,7 +38,7 @@
         <div class="space-y-2">
           <p class="text-sm">บันทึกมติที่ประชุม ของ{{ topicTitle }}</p>
           <div
-            class="min-h-20 rounded-md border p-3 text-sm"
+            class="min-h-20 break-words rounded-md border p-3 text-sm"
             :class="resolutionClass"
           >
             {{ current.resolution }}
@@ -107,7 +110,7 @@ const metaItems = computed(() => {
     { label: "สถานที่", value: m.location },
     {
       label: "ระเบียบวาระ",
-      value: `ระเบียบวาระที่ ${a.agenda_no} ${a.agenda_type_name}`,
+      value: `ระเบียบวาระที่ ${a.agenda_no} ${a.agenda_name}`,
     },
   ];
 });
