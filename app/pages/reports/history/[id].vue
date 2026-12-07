@@ -110,7 +110,7 @@ const metaItems = computed(() => {
     { label: "สถานที่", value: m.location },
     {
       label: "ระเบียบวาระ",
-      value: `ระเบียบวาระที่ ${a.agenda_no} ${a.agenda_type_name}`,
+      value: `ระเบียบวาระที่ ${a.agenda_no} ${a.agenda_name}`,
     },
   ];
 });
