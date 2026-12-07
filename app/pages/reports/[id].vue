@@ -135,7 +135,7 @@ const meetingNo = computed(
 const agendas = computed(() =>
   (meeting.value?.agendas ?? []).map((a) => ({
     id: a.id,
-    title: `ระเบียบวาระที่ ${a.agenda_no} ${a.agenda_title ?? a.agenda_type_name}`,
+    title: `ระเบียบวาระที่ ${a.agenda_no} ${a.agenda_name}`,
     topics: a.topics.map((t) => ({
       ...t,
       heading: t.title,

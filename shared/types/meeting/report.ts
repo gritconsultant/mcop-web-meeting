@@ -49,9 +49,8 @@ export interface MeetingAgenda {
   id: string;
   meeting_id: string;
   agenda_no: number;
-  agenda_type: string;
-  agenda_type_name: string;
-  agenda_title: string | null;
+  meeting_agenda_type_id: string;
+  agenda_name: string;
   topics: MeetingTopic[];
 }
 
