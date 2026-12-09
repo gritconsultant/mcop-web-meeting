@@ -25,6 +25,28 @@ export const toCurrentlyFile = (file: ApiFileLike): CurrentlyFile => ({
 export const toCurrentlyFiles = (files: ApiFileLike[] = []) =>
   files.map(toCurrentlyFile);
 
+
+export const uploadedToCurrentlyFile = (file: UploadedFile): CurrentlyFile => ({
+  id: file.id,
+  url: file.preview,
+  file_names: file.name,
+  size: String(file.size),
+  convert_size: `${(file.size / 1024).toFixed(2)} KB`,
+  file_types: file.type,
+});
+
+
+export const mergeUploadedIntoCurrently = (
+  target: CurrentlyFile[],
+  uploaded: UploadedFile[],
+) => {
+  for (const file of uploaded) {
+    if (!file.id) continue;
+    if (target.some((row) => row.id === file.id)) continue;
+    target.push(uploadedToCurrentlyFile(file));
+  }
+};
+
 /** ดึง storage id จากไฟล์ที่อัปโหลดใหม่ เพื่อส่งต่อ API */
 export const getUploadedFileIds = (files: UploadedFile[]) =>
   files.map((file) => file.id).filter(Boolean);

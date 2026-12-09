@@ -167,9 +167,11 @@
             </UCFormField>
 
             <UCUpload
+              :key="`topic-files-${selectedTopic.key}-${uploadEpoch}`"
               title="ไฟล์ที่เกี่ยวข้อง"
               :currently-files="selectedTopic.files"
               multiple
+              @callback="onTopicFilesUploaded"
             />
           </div>
         </div>
@@ -214,7 +216,9 @@ import type {
   MeetingAgendaDraft,
   MeetingAgendaType,
 } from "#shared/types/meeting";
+import type { UploadedFile } from "#shared/types/file";
 import type { UCSelectItem } from "#shared/types/select";
+import { mergeUploadedIntoCurrently } from "~/utils/file/helper";
 import panelCollapseIcon from "~/assets/icon/meeting/panel-collapse.svg";
 import trashRedIcon from "~/assets/icon/meeting/trash-red.svg";
 
@@ -240,6 +244,14 @@ const emit = defineEmits<{
 const selectedAgendaKey = ref<string | null>(null);
 const selectedTopicKey = ref<string | null>(null);
 const navCollapsed = ref(false);
+const uploadEpoch = ref(0);
+
+const onTopicFilesUploaded = (uploaded: UploadedFile[]) => {
+  const topic = selectedTopic.value;
+  if (!topic) return;
+  mergeUploadedIntoCurrently(topic.files, uploaded);
+  uploadEpoch.value += 1;
+};
 
 const selectedAgenda = computed(
   () => agendas.value.find((a) => a.key === selectedAgendaKey.value) ?? null,

@@ -58,9 +58,11 @@
 
       <div class="mt-4">
         <UCUpload
+          :key="`invite-files-${uploadEpoch}`"
           title="ไฟล์ที่เกี่ยวข้อง"
           :currently-files="form.files"
           multiple
+          @callback="onFilesUploaded"
         />
       </div>
     </section>
@@ -256,11 +258,20 @@ import type {
   MeetingInviteForm,
   MeetingInviteRecipient,
 } from "#shared/types/meeting";
+import type { UploadedFile } from "#shared/types/file";
+import { mergeUploadedIntoCurrently } from "~/utils/file/helper";
 
 const form = defineModel<MeetingInviteForm>("form", { required: true });
 const recipients = defineModel<MeetingInviteRecipient[]>("recipients", {
   required: true,
 });
+
+const uploadEpoch = ref(0);
+
+const onFilesUploaded = (uploaded: UploadedFile[]) => {
+  mergeUploadedIntoCurrently(form.value.files, uploaded);
+  uploadEpoch.value += 1;
+};
 
 const props = withDefaults(
   defineProps<{
