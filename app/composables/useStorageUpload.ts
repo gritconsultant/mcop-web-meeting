@@ -183,7 +183,7 @@ export const useStorageUpload = (options: UseFileUploadOptions) => {
     (value) => {
       currentlyFiles.value = value ?? [];
     },
-    { deep: true },
+    { deep: true, immediate: true },
   );
 
   watch(
