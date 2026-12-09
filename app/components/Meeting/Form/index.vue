@@ -1046,7 +1046,7 @@ const onSaveDraft = async () => {
 watch(
   () => infoForm.value.meetingSetId,
   (setId, previousId) => {
-    if (loading.value || setId || !previousId) return;
+    if (loading.value || activeMeetingId.value || setId || !previousId) return;
     infoForm.value.meetingCommitteeId = "";
   },
 );
