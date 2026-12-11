@@ -23,7 +23,8 @@ env:
   HELM_USERNAME: ${{ vars.HELM_USERNAME }}
   HELM_CHART: ${{ vars.HELM_CHART }}
 
-  SPECS_VERSION: ${{ vars.SPECS_VERSION || 'v0.3.2' }}
+  # Image arch. Override with the repo variable TARGET_PLATFORM.
+  TARGET_PLATFORM: ${{ vars.TARGET_PLATFORM || 'linux/amd64' }}
 
   ENVIRONMENT_NAME: ${{
     startsWith(github.ref, 'refs/heads/develop') && 'dev' ||
@@ -35,11 +36,10 @@ env:
 
 jobs:
   build-and-deploy:
-    runs-on: amd64
+    runs-on: self-hosted
 
     outputs:
       image: ${{ steps.output-image.outputs.image }}
-
     environment:
       name: ${{
         startsWith(github.ref, 'refs/heads/develop') && 'dev' ||
@@ -54,8 +54,8 @@ jobs:
       id-token: "write"
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - name: "Checkout"
+        uses: "actions/checkout@v6"
 
       # Configure Workload Identity Federation and generate an access token.
       #
@@ -72,6 +72,26 @@ jobs:
       # BEGIN - Docker auth and build
       #
       # If you already have a container image, you can omit these steps.
+      - name: Resolve target platform
+        id: plat
+        run: |
+          TARGET="${{ env.TARGET_PLATFORM }}"
+          case "${{ runner.arch }}" in
+            ARM64) NATIVE=arm64 ;;
+            X64)   NATIVE=amd64 ;;
+            *)     NATIVE=unknown ;;
+          esac
+          if [ "${TARGET#linux/}" = "$NATIVE" ]; then
+            echo "cross=false" >> $GITHUB_OUTPUT
+          else
+            echo "cross=true" >> $GITHUB_OUTPUT
+            echo "runner=${NATIVE} target=${TARGET} -> cross build"
+          fi
+
+      - name: Set up QEMU
+        if: steps.plat.outputs.cross == 'true'
+        uses: docker/setup-qemu-action@v4
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
         with:
@@ -100,17 +120,23 @@ jobs:
 
           if [[ "${{ github.ref_type }}" == "tag" ]]; then
             TAGS="${TAGS},${REPO}:${{ github.ref_name }}"
+            SPECS_VERSION="${{ github.ref_name }}"
+            echo "specs_version=${SPECS_VERSION}" >> $GITHUB_OUTPUT
             BRANCH_TAG="${{ github.ref_name }}"
             echo "tag=${BRANCH_TAG}" >> $GITHUB_OUTPUT
           elif [[ "${{ github.ref }}" == *"uat"* ]]; then
             REF_NAME="${{ github.ref_name }}"
+            SPECS_VERSION="${REF_NAME##*/}"
             BRANCH_TAG="${REF_NAME##*/}"
             TAGS="${TAGS},${REPO}:${BRANCH_TAG}"
+            echo "specs_version=${SPECS_VERSION}" >> $GITHUB_OUTPUT
             echo "tag=${BRANCH_TAG}" >> $GITHUB_OUTPUT
           elif [[ "${{ github.ref }}" == *"specs"* || "${{ github.ref }}" == *"mig"* ]]; then
             REF_NAME="${{ github.ref_name }}"
+            SPECS_VERSION="${REF_NAME##*/}"
             BRANCH_TAG="${REF_NAME##*/}-${SHORT_SHA}"
             TAGS="${TAGS},${REPO}:${BRANCH_TAG}"
+            echo "specs_version=${SPECS_VERSION}" >> $GITHUB_OUTPUT
             echo "tag=${BRANCH_TAG}" >> $GITHUB_OUTPUT
           else
             TAGS="${TAGS},${REPO}:latest"
@@ -125,22 +151,24 @@ jobs:
           echo "image=${{ steps.image.outputs.repo }}:${{ steps.image.outputs.tag }}" >> $GITHUB_OUTPUT
 
       - name: Build and push new image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@v6
         with:
           push: true
+          # arch comes from TARGET_PLATFORM instead of the runner arch
+          platforms: ${{ env.TARGET_PLATFORM }}
           # cache-from: type=registry,ref=${{ steps.image.outputs.repo }}:cache
           # cache-to: type=registry,ref=${{ steps.image.outputs.repo }}:cache,mode=max
           tags: ${{ steps.image.outputs.tags }}
           build-args: |
             VERSION=${{ steps.image.outputs.tag }}
-            SPECS_VERSION=${{ env.SPECS_VERSION || 'latest' }}
+            SPECS_VERSION=${{ steps.image.outputs.specs_version || 'latest' }}
             COMMIT_SHA=${{ github.sha }}
             BUILD_DATE=${{ github.event.head_commit.timestamp }}
 
       - name: Install helm
-        uses: azure/setup-helm@v5
+        uses: azure/setup-helm@v4
         with:
-          version: "v4.1.4" # default is latest (stable)
+          version: "v4.0.5" # default is latest (stable)
 
       - name: Setup CNCF SOPS
         uses: ronazst/setup-cncf-sops@v1
@@ -154,11 +182,7 @@ jobs:
           helm plugin install https://github.com/jkroepke/helm-secrets/releases/download/v${SECRETS_VERSION}/secrets-getter-${SECRETS_VERSION}.tgz --verify=false || true
           helm plugin install https://github.com/jkroepke/helm-secrets/releases/download/v${SECRETS_VERSION}/secrets-post-renderer-${SECRETS_VERSION}.tgz --verify=false || true
 
-          if ! helm repo list 2>/dev/null | grep -q "^dep\s"; then
-            helm repo add dep ${{ env.HELM_URL }} --username ${{ env.HELM_USERNAME }} --password ${{ secrets.HELM_PASSWORD }}
-          else
-            helm repo update dep
-          fi
+          helm repo add dep ${{ env.HELM_URL }} --username ${{ env.HELM_USERNAME }} --password ${{ secrets.HELM_PASSWORD }} --force-update
 
       - name: Get GKE credentials
         run: |
@@ -184,9 +208,7 @@ jobs:
             --namespace ${{ env.NAMESPACE }} \
             --set image.repository=${{ steps.image.outputs.repo }} \
             --set image.tag=${{ steps.image.outputs.tag }} \
-            --wait \
-            --rollback-on-failure \
-            --timeout 5m0s
+            --wait
 
       - name: Clean up secrets file
         if: always()
@@ -213,7 +235,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v6
       - id: "auth"
         name: "Authenticate to Google Cloud (WIF)"
         uses: "google-github-actions/auth@v3"
@@ -232,11 +254,11 @@ jobs:
           password: "${{ steps.auth.outputs.access_token }}"
           registry: "${{ vars.REGION }}-docker.pkg.dev"
       - name: Manual Trivy Setup
-        uses: aquasecurity/setup-trivy@v0.3.1
+        uses: aquasecurity/setup-trivy@v0.2.6
         with:
           cache: true
       - name: Run Trivy in GitHub SBOM mode and submit results to Dependency Graph
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@0.35.0
         continue-on-error: true
         with:
           scan-type: "fs"
@@ -247,7 +269,7 @@ jobs:
           github-pat: ${{ secrets.GITHUB_TOKEN }}
           severity: "MEDIUM,HIGH,CRITICAL"
       - name: Scan image for vulnerabilities
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@0.35.0
         continue-on-error: true
         with:
           skip-setup-trivy: true
@@ -256,7 +278,7 @@ jobs:
           github-pat: ${{ secrets.GITHUB_TOKEN }}
           severity: "MEDIUM,HIGH,CRITICAL"
       - name: Upload trivy report as a Github artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v5
         with:
           name: trivy-sbom-report
           path: "${{ github.workspace }}/dependency-results.sbom.json"
