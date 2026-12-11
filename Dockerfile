@@ -17,9 +17,9 @@ FROM oven/bun:alpine as serve
 WORKDIR /app
 COPY --from=build /app/.output ./
 
-# Port configured from environment variable (defaults to 3000)
-ENV PORT=3000 \
+# Port configured from environment variable (defaults to 8080)
+ENV PORT=8080 \
   HOST=0.0.0.0
-EXPOSE 3000
+EXPOSE 8080
 ENV NODE_ENV=production
 ENTRYPOINT ["bun", "run", "/app/server/index.mjs"]

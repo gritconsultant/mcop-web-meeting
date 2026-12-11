@@ -1,0 +1,218 @@
+name: "Build and Deploy to AWS EKS"
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-and-push:
+    name: Build & Push to Amazon ECR (${{ matrix.env }})
+    runs-on: arm64
+    strategy:
+      matrix:
+        env: ${{ contains(github.ref_name, '-fscp') && fromJson('["fscp"]') || contains(github.ref_name, '-sctp') && fromJson('["sctp"]') || fromJson('["fscp", "sctp"]') }}
+    environment:
+      name: ${{ matrix.env }}
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      ECR_REPOSITORY: mcop-web-meeting
+      SPECS_VERSION: ${{ vars.SPECS_VERSION || 'v1' }}
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Configure AWS Credentials via OIDC Role
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          driver: docker
+
+      - name: Set image
+        id: image
+        run: |
+          REPO="${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}"
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          RAW_TAG="${{ github.ref_name }}"
+          CLEAN_TAG="${RAW_TAG%-fscp}"
+          CLEAN_TAG="${CLEAN_TAG%-sctp}"
+
+          TAGS="${REPO}:${SHORT_SHA},${REPO}:${CLEAN_TAG}"
+          echo "repo=${REPO}" >> $GITHUB_OUTPUT
+          echo "tag=${CLEAN_TAG}" >> $GITHUB_OUTPUT
+          echo "tags=${TAGS}" >> $GITHUB_OUTPUT
+
+      - name: Build and Push Docker Image to ECR
+        # EKS nodes are ARM64 (t4g.medium) -> build linux/arm64 only
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.image.outputs.tags }}
+          build-args: |
+            VERSION=${{ steps.image.outputs.tag }}
+            SPECS_VERSION=${{ env.SPECS_VERSION }}
+            GOARCH=arm64
+
+  deploy-eks:
+    name: Deploy to Amazon EKS (${{ matrix.env }})
+    needs: build-and-push
+    runs-on: arm64
+    strategy:
+      matrix:
+        env: ${{ contains(github.ref_name, '-fscp') && fromJson('["fscp"]') || contains(github.ref_name, '-sctp') && fromJson('["sctp"]') || fromJson('["fscp", "sctp"]') }}
+    environment:
+      name: ${{ matrix.env }}
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      ECR_REPOSITORY: mcop-web-meeting
+      NAMESPACE: ${{ vars.NAMESPACE }}
+      SERVICE_NAME: ${{ vars.SERVICE_NAME }}
+      EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
+      HELM_URL: ${{ vars.HELM_URL }}
+      HELM_USERNAME: ${{ vars.HELM_USERNAME }}
+      HELM_CHART: ${{ vars.HELM_CHART }}
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Configure AWS Credentials via OIDC Role
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v5
+
+      - name: Install helm
+        uses: azure/setup-helm@v5
+        with:
+          version: "v4.1.4"
+
+      - name: Setup CNCF SOPS
+        uses: ronazst/setup-cncf-sops@v1
+
+      - name: init helm
+        run: |
+          SECRETS_VERSION="4.7.5"
+          helm plugin install https://github.com/jkroepke/helm-secrets/releases/download/v${SECRETS_VERSION}/secrets-${SECRETS_VERSION}.tgz --verify=false || true
+          helm plugin install https://github.com/jkroepke/helm-secrets/releases/download/v${SECRETS_VERSION}/secrets-getter-${SECRETS_VERSION}.tgz --verify=false || true
+          helm plugin install https://github.com/jkroepke/helm-secrets/releases/download/v${SECRETS_VERSION}/secrets-post-renderer-${SECRETS_VERSION}.tgz --verify=false || true
+
+          if ! helm repo list 2>/dev/null | grep -q "^dep\s"; then
+            helm repo add dep ${{ env.HELM_URL }} --username ${{ env.HELM_USERNAME }} --password ${{ secrets.HELM_PASSWORD }}
+          else
+            helm repo update dep
+          fi
+
+      - name: Update Kubeconfig for Amazon EKS
+        run: |
+          aws eks update-kubeconfig \
+            --region "${{ env.AWS_REGION }}" \
+            --name "${{ env.EKS_CLUSTER_NAME }}"
+
+      - name: Deploy Helm chart to Amazon EKS
+        env:
+          HELM_VALUES: ${{ secrets.HELM_VALUES }}
+          IMAGE_REPO: ${{ vars.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}
+        run: |
+          set -euo pipefail
+
+          RAW_TAG="${{ github.ref_name }}"
+          IMAGE_TAG="${RAW_TAG%-fscp}"
+          IMAGE_TAG="${IMAGE_TAG%-sctp}"
+
+          cleanup() {
+            rm -f values-secret.yaml
+          }
+          trap cleanup EXIT
+
+          kubectl get namespace "${{ env.NAMESPACE }}" >/dev/null 2>&1 \
+            || kubectl create namespace "${{ env.NAMESPACE }}"
+
+          printf '%s\n' "$HELM_VALUES" > values-secret.yaml
+
+          helm upgrade --install "${{ env.SERVICE_NAME }}" "dep/${{ env.HELM_CHART }}" \
+            -f secrets://values-secret.yaml \
+            --namespace "${{ env.NAMESPACE }}" \
+            --set image.repository="$IMAGE_REPO" \
+            --set image.tag="$IMAGE_TAG" \
+            --wait \
+            --timeout 5m \
+            --debug || {
+              echo "======================================================================"
+              echo "❌ HELM DEPLOYMENT FAILED! Starting Diagnostics..."
+              echo "======================================================================"
+              echo "🔍 [1/4] HELM STATUS & HISTORY"
+              helm status "${{ env.SERVICE_NAME }}" -n "${{ env.NAMESPACE }}" || true
+              helm history "${{ env.SERVICE_NAME }}" -n "${{ env.NAMESPACE }}" || true
+
+              echo "======================================================================"
+              echo "🔍 [2/4] PODS STATUS IN NAMESPACE"
+              kubectl get pods -n "${{ env.NAMESPACE }}" -o wide || true
+
+              echo "======================================================================"
+              echo "🔍 [3/4] DESCRIBE FAILING PODS (ตรวจดู ImagePullBackOff / CrashLoop)"
+              kubectl describe pods -n "${{ env.NAMESPACE }}" -l "app.kubernetes.io/instance=${{ env.SERVICE_NAME }}" || \
+              kubectl describe pods -n "${{ env.NAMESPACE }}" || true
+
+              echo "======================================================================"
+              echo "🔍 [4/4] POD LOGS (ดู Error stack trace ของแอป)"
+              kubectl logs -n "${{ env.NAMESPACE }}" \
+                -l "app.kubernetes.io/instance=${{ env.SERVICE_NAME }}" \
+                --all-containers=true \
+                --tail=150 \
+                --prefix=true || true
+
+              echo "======================================================================"
+              echo "🔍 [EXTRA] RECENT KUBERNETES EVENTS"
+              kubectl get events -n "${{ env.NAMESPACE }}" --sort-by='.metadata.creationTimestamp' | tail -n 25 || true
+              exit 1
+            }
+
+
+  notification:
+    if: always()
+    needs:
+      - build-and-push
+      - deploy-eks
+    runs-on: arm64
+    strategy:
+      matrix:
+        env: ${{ contains(github.ref_name, '-fscp') && fromJson('["fscp"]') || contains(github.ref_name, '-sctp') && fromJson('["sctp"]') || fromJson('["fscp", "sctp"]') }}
+    environment:
+      name: ${{ matrix.env }}
+
+    steps:
+      - name: call webhook
+        env:
+          NOTIFICATION_WEBHOOK: ${{ vars.NOTIFICATION_WEBHOOK }}
+        run: |
+          curl -X POST \
+          -H "Content-Type: application/json" \
+          -d '{"env":${{toJson(env)}},"github":${{toJson(github)}},"needs":${{toJson(needs)}}}' \
+          $NOTIFICATION_WEBHOOK
